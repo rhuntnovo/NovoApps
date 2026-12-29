@@ -92,14 +92,14 @@
       "d1_databases": [
         {
           "binding": "CONTENT_DB",
-          "database_name": "nvi-content-staging",
-          "database_id": "08a9976f-4aa8-4818-8a0c-d65907654550",
+          "database_name": "course-content-staging",
+          "database_id": "64aabc28-4e7b-4435-bab3-0433003fec69",
           "migrations_dir": "../../database/content/migrations"
         },
         {
           "binding": "CONTROL_DB",
-          "database_name": "nvi-control-staging",
-          "database_id": "0e5304b1-6920-4503-b9e9-9920c51c5158",
+          "database_name": "access-control-staging",
+          "database_id": "bef4a94f-9363-4832-af4a-bbff32fd1357",
           "migrations_dir": "../../database/control/migrations"
         }
       ],

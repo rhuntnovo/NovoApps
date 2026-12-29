@@ -8,8 +8,8 @@ PWA and its approved English/Spanish content are unchanged.
 
 | Resource | Purpose | Cloud Identifier |
 | --- | --- | --- |
-| `nvi-control-staging` | Private account/permission staging copy | `0e5304b1-6920-4503-b9e9-9920c51c5158` |
-| `nvi-content-staging` | Private curriculum/revision staging copy | `08a9976f-4aa8-4818-8a0c-d65907654550` |
+| `access-control-staging` | Private account/permission staging copy | `bef4a94f-9363-4832-af4a-bbff32fd1357` |
+| `course-content-staging` | Private curriculum/revision staging copy | `64aabc28-4e7b-4435-bab3-0433003fec69` |
 | `novoapps-drafts` | Private images, narration and media conversion tools | R2 bucket; public development URL disabled, no custom domains |
 | `novoapps-content` | Existing approved public releases | Existing bucket retained; no public writes during this milestone |
 
@@ -33,6 +33,11 @@ Save pending edits and stop the existing launcher with Ctrl+C. From the reposito
 ```powershell
 cd C:\Development\NovoApps
 npm.cmd run dev:cms:storage
+On December 24, 2026 the staging D1 snapshot moved to provider-neutral databases.
+Re-exported schema and rows matched both originals and passed integrity and foreign-key checks.
+The original prefixed databases remain unbound for recovery. No production data was imported.
+Use the names and IDs below for staging D1.
+
 ```
 
 Open http://127.0.0.1:5176/ and sign in with the same account credentials, then

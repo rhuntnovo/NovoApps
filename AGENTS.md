@@ -74,7 +74,9 @@ Before platform or CMS work, also read docs/NEW_VINES_PLATFORM_ARCHITECTURE.md,
 docs/ARCHITECTURE.md, docs/APPLICATION_BOUNDARIES.md, docs/CONTENT_PROVIDER_MODEL.md,
 the relevant docs/ADR/ files, docs/09-LOCAL-CMS-MILESTONE.md, and
 docs/10-PROVIDERS-AUTHORING-TRANSLATION.md for implemented milestones.
-D1 for nvi-control/nvi-content is accepted (ADR 0004). Better Auth and SQLite-backed
+D1 for central access control and course content is accepted (ADR 0004); current
+production names are `access-control` and `course-content`. Local emulator names remain unchanged.
+Staging uses `access-control-staging` and `course-content-staging`. Better Auth and SQLite-backed
 Durable Objects per workspace remain preferred proposals pending validation.
 D1 and SQLite-backed Durable Objects are distinct Cloudflare services.
 The existing sensitive-sync encryption requirement is not weakened by conditional
@@ -168,8 +170,8 @@ The public learner PWA and its offline/update behavior remain independent.
 
 Read docs/16-CLOUD-CMS-STORAGE-AND-PUBLISHING.md and ADR 0014 before cloud D1,
 R2, browser media processing or hosted publication work. The user approved a
-verified point-in-time private staging copy into nvi-control-staging,
-nvi-content-staging and novoapps-drafts. Sessions, verification tokens and API
+verified point-in-time private staging copy into the original staging databases
+and novoapps-drafts. See docs/16 for current staging resources. Sessions, verification tokens and API
 keys were excluded. These resources do not enable hosted authoring or synchronize
 subsequent local edits. Keep the draft bucket private. The deployed learner and
 public curriculum are unchanged by this milestone.

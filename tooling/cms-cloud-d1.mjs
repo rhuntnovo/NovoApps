@@ -9,7 +9,7 @@ const manifestIndex=args.indexOf('--manifest');if(manifestIndex<0)throw Error('S
 const manifestFile=path.resolve(args[manifestIndex+1]),directory=path.dirname(manifestFile),manifest=JSON.parse(await readFile(manifestFile,'utf8'));
 if(manifest.format!=='novoapps-private-cloud-import-1')throw Error('Unsupported private import manifest.');
 const remote=args.includes('--remote'),verify=args.includes('--verify'),config=JSON.parse(await readFile(path.join(service,'wrangler.jsonc'),'utf8'));
-for(const name of ['nvi-control-staging','nvi-content-staging'])if(!config.env.staging.d1_databases.some(db=>db.database_name===name))throw Error('Staging bindings changed; review targets before import.');
+for(const name of ['access-control-staging','course-content-staging'])if(!config.env.staging.d1_databases.some(db=>db.database_name===name))throw Error('Staging bindings changed; review targets before import.');
 const localConfig=path.join(directory,'restore-config.json');
 if(!remote)await writeFile(localConfig,JSON.stringify({name:'cms-import-rehearsal',compatibility_date:config.compatibility_date,d1_databases:config.env.staging.d1_databases.map(db=>({...db,migrations_dir:path.resolve(service,db.migrations_dir)}))},null,2));
 const flags=remote?['--env','staging','--remote']:['--config',localConfig,'--local'];
