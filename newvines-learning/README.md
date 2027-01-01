@@ -1,6 +1,6 @@
 # New Vines Learning PWA v0.8.4
 
-Published v0.8.4 (October 23, 2026): https://novoapps-newvines.rhuntnovo.workers.dev
+Published v0.8.4 (October 23, 2026), served at https://courses.novoapps.org by Worker `novoapps-courses`.
 
 v0.8.4 adds a compact English/Spanish selector and approved, versioned Module 1 delivery snapshots. Both editions work offline. The app version is separate from content versions; the published schema remains 0.3 and canonical source wording is preserved.
 
@@ -106,7 +106,7 @@ installation, long-running sessions, multiple windows, and the state handoff.
 ## Deployment rollback
 
 Cloudflare Workers versions include static assets. An administrator can restore a
-previous deployment through Workers & Pages > novoapps-newvines > Deployments >
+previous deployment through Workers & Pages > novoapps-courses > Deployments >
 the previous version's menu > Rollback, or use Wrangler with an explicit version ID.
 See https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/
 and https://developers.cloudflare.com/workers/versions-and-deployments/.

@@ -1,0 +1,56 @@
+// Run from the repo root after installing playwright-core in the ignored browser-check directory.
+import {chromium} from '../services/api-worker/.wrangler/browser-check/node_modules/playwright-core/index.mjs';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+const dir='services/api-worker/.wrangler/learner-release/';
+const digest=fs.readFileSync(dir+'install.sql','utf8').match(/[0-9a-f]{64}/)?.[0];
+assert.ok(digest);
+const body=fs.readFileSync(dir+digest+'.json');
+const version=createHash('sha256').update(body).digest('hex');
+assert.equal(version,digest);
+const browser=await chromium.launch({channel:'msedge',headless:true});
+try{
+ const ctx=await browser.newContext({viewport:{width:390,height:844}});
+ const page=await ctx.newPage();page.setDefaultTimeout(12000);
+ page.on('pageerror',e=>console.log('Page error',e.message.slice(0,120)));
+ let state='active';
+ await ctx.route('https://api-test.novoapps.org/platform/v1/learning/**',r=>r.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'https://courses-test.novoapps.org','Access-Control-Allow-Credentials':'true','Content-Type':'application/json'},body:r.request().url().endsWith('/library')?JSON.stringify({user:'fixture',courses:[{id:'test',title:'Test course',days:90,state,version}]}):body}));
+ await page.goto('https://courses-test.novoapps.org/');
+ await page.getByText('Download / Descargar',{exact:true}).click();
+ await page.getByText('Open / Abrir',{exact:true}).waitFor();
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ console.log('Package received and worker active');
+ await ctx.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByText('Open / Abrir',{exact:true}).click();
+ await page.locator('.edition-picker select').waitFor();
+ assert.equal(await page.locator('.edition-picker option').count(),2);
+ await page.locator('.edition-picker select').selectOption({index:1});
+ await page.waitForFunction(()=>document.documentElement.lang.startsWith('es'));
+ console.log('Offline reload and Spanish switch passed');
+ const audio=Object.keys(JSON.parse(body).files).find(p=>p.endsWith('.opus'));
+ assert.equal(await page.evaluate(async path=>(await fetch(path,{headers:{Range:'bytes=0-99'}})).status,audio),206);
+ console.log('Offline range audio passed');
+ await page.evaluate(async()=>{
+  const db=await caches.open('learner-index'),key=(await db.keys())[0];
+  const g=await (await db.match(key)).json();g.until=Date.now()-1000;await db.put(key,Response.json(g));
+ });
+ assert.equal(await page.evaluate(async path=>(await fetch(path)).status,audio),403);
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('.learner-library').waitFor();
+ assert.equal(await page.getByText('Open / Abrir',{exact:true}).count(),0);
+ await ctx.setOffline(false);await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await page.getByText('Open / Abrir',{exact:true}).waitFor();
+ console.log('Offline expiry denied and online renewal passed');
+ state='revoked';await ctx.setOffline(false);await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await page.locator('.learner-library').waitFor();
+ await page.waitForFunction(async()=>!(await caches.keys()).some(k=>k.startsWith('learner-package-')));
+ assert.equal(await page.evaluate(async path=>(await fetch(path)).status,audio),403);
+ console.log('Revoked download removed and audio denied');
+ state='active';await page.reload();await page.getByText('Download / Descargar',{exact:true}).click();
+ await page.getByText('Open / Abrir',{exact:true}).waitFor();
+ await page.goto('https://courses-test.novoapps.org/?test=logout#signed-out');
+ await page.waitForURL('https://app-test.novoapps.org/');
+ await page.goto('https://courses-test.novoapps.org/');
+ assert.equal(await page.evaluate(async()=> (await caches.keys()).some(k=>k.startsWith('learner-package-'))),false);
+ console.log('Sign-out cleared stored package');
+}finally{await browser.close();}

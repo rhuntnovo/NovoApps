@@ -2,7 +2,7 @@ import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile,readdir} from 'node:fs/promises';
-import {app} from '../src/index';
+import {app,routeRequest} from '../src/index';
 import {reviewerPage} from '../src/authorization';
 const source=JSON.parse(await readFile(new URL('../../../newvines-learning/public/courses/nvi-fgmm-m01.en-global.json',import.meta.url),'utf8'));
 function binding(){
@@ -17,11 +17,11 @@ function binding(){
  return {sqlite,d1};
 }
 const password='Test-only-long-password!43';
-async function context(){
+async function context(testIp?:string){
  const content=binding(),control=binding();
  for(const [db,name] of [[content,'content'],[control,'control']] as const){const path=new URL('../../../database/'+name+'/migrations/',import.meta.url);for(const file of (await readdir(path)).filter(file=>file.endsWith('.sql')).sort())db.sqlite.exec(await readFile(new URL(file,path),'utf8'));}
  const env={CONTENT_DB:content.d1,CONTROL_DB:control.d1,LOCAL_AUTHORING:'true',AUTH_REQUIRED:'true',CMS_ORIGIN:'http://127.0.0.1:5174',PLATFORM_ORIGIN:'http://127.0.0.1:5176',AUTH_ORIGIN:'http://127.0.0.1:8787',CMS_MEDIA_SECRET:'test-bridge-secret-only-0000000000000000',BETTER_AUTH_SECRET:'test-secret-only-not-a-real-secret-0000000000000'};
- async function request(path:string,method='GET',body?:any,cookie='',extra:Record<string,string>={}){return app.fetch(new Request(env.AUTH_ORIGIN+path,{method,headers:{Origin:env.PLATFORM_ORIGIN,...(body===undefined?{}:{'Content-Type':'application/json'}),...(cookie?{Cookie:cookie}:{}),...extra},body:body===undefined?undefined:JSON.stringify(body)}),env);}
+ async function request(path:string,method='GET',body?:any,cookie='',extra:Record<string,string>={}){return app.fetch(new Request(env.AUTH_ORIGIN+path,{method,headers:{Origin:env.PLATFORM_ORIGIN,...(testIp?{'x-forwarded-for':testIp}:{}),...(body===undefined?{}:{'Content-Type':'application/json'}),...(cookie?{Cookie:cookie}:{}),...extra},body:body===undefined?undefined:JSON.stringify(body)}),env);}
  const data=async(response:Response,status:number)=>{assert.equal(response.status,status,await response.clone().text());return response.json() as Promise<any>;};
  const signIn=async(email:string)=>{const response=await request('/api/auth/sign-in/email','POST',{email,password});assert.equal(response.status,200,await response.clone().text());assert.deepEqual(await response.clone().json(),{ok:true});assert.equal(response.headers.get('Access-Control-Allow-Origin'),env.PLATFORM_ORIGIN);assert.equal(response.headers.get('Access-Control-Allow-Credentials'),'true');const set=response.headers.getSetCookie();assert.ok(set.some(cookie=>cookie.includes('HttpOnly')&&cookie.includes('SameSite=Lax')));return set.map(cookie=>cookie.split(';')[0]).join('; ');};
  const setup=async()=>{await data(await request('/api/v1/account/setup','POST',{name:'Test Owner',email:'owner@example.test',password}),201);return signIn('owner@example.test');};
@@ -103,6 +103,50 @@ test('auth mode rejects missing configuration, absent/cross-site origins and non
   assert.equal((await app.fetch(new Request('https://hosted.example.test/api/v1/access'),c.env)).status,403);
  }finally{c.close();}
 });
+test('hosted platform and CMS namespaces share authenticated identity with exact CORS origins',async()=>{
+ const c=await context();try{
+  const env={...c.env,HOSTED_CMS:'true',LOCAL_AUTHORING:'false',AUTH_REQUIRED:'true',CMS_STORAGE:'r2',ACCOUNT_EMAIL_MODE:'external',
+    AUTH_ORIGIN:'https://api.novoapps.org',CMS_ORIGIN:'https://cms.novoapps.org',PLATFORM_ORIGIN:'https://app.novoapps.org',PREVIEW_ORIGIN:'https://cms.novoapps.org',
+   AI_CREDENTIAL_MASTER_KEY:'11'.repeat(32),AI_CREDENTIAL_KEY_ID:'hosted-v1',DRAFT_MEDIA:{},PUBLISHED_CONTENT:{}};
+  const response=await routeRequest(new Request('https://api.novoapps.org/platform/v1/account/status',{headers:{Origin:env.PLATFORM_ORIGIN,'CF-Connecting-IP':'203.0.113.8'}}),env as any,{} as any);
+  assert.equal(response.status,200);assert.equal(response.headers.get('Access-Control-Allow-Origin'),env.PLATFORM_ORIGIN);assert.equal(response.headers.get('Access-Control-Allow-Credentials'),'true');
+  assert.equal((await response.json() as any).emailMode,'external');
+  const unauthorized=await routeRequest(new Request('https://api.novoapps.org/cms/v1/cms/providers',{headers:{Origin:env.CMS_ORIGIN,'CF-Connecting-IP':'203.0.113.8'}}),env as any,{} as any);
+  assert.equal(unauthorized.status,401);
+  const evil=await routeRequest(new Request('https://api.novoapps.org/platform/v1/account/status',{headers:{Origin:'https://evil.test','CF-Connecting-IP':'203.0.113.8'}}),env as any,{} as any);
+  assert.equal(evil.status,403);
+ }finally{c.close();}
+});
+test('hosted CMS and private media deny imported grants until real email reverification',async()=>{
+ const c=await context();try{
+  await c.setup();const env={...c.env,HOSTED_CMS:'true',LOCAL_AUTHORING:'false',AUTH_REQUIRED:'true',CMS_STORAGE:'r2',ACCOUNT_EMAIL_MODE:'external',
+   AUTH_ORIGIN:'https://api.novoapps.org',CMS_ORIGIN:'https://cms.novoapps.org',PLATFORM_ORIGIN:'https://app.novoapps.org',PREVIEW_ORIGIN:'https://cms.novoapps.org',
+   AI_CREDENTIAL_MASTER_KEY:'11'.repeat(32),AI_CREDENTIAL_KEY_ID:'hosted-v1',DRAFT_MEDIA:{},PUBLISHED_CONTENT:{}};
+  const signedIn=await app.fetch(new Request(env.AUTH_ORIGIN+'/api/auth/sign-in/email',{method:'POST',headers:{Origin:env.PLATFORM_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.8'},body:JSON.stringify({email:'owner@example.test',password})}),env as any);
+  assert.equal(signedIn.status,200,await signedIn.clone().text());const cookie=signedIn.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
+  const request=(path:string)=>app.fetch(new Request('https://api.novoapps.org'+path,{headers:{Origin:env.CMS_ORIGIN,Cookie:cookie,'CF-Connecting-IP':'203.0.113.8'}}),env as any);
+  const status=await request('/api/v1/account/status');
+  assert.equal((await status.json() as any).requiresEmailVerification,true);
+  assert.equal((await request('/api/v1/account/session')).status,200);
+  assert.equal((await request('/api/v1/account/invitations')).status,200);
+  assert.equal((await request('/api/v1/email-admin/settings')).status,200);
+  assert.equal((await request('/api/v1/cms/courses')).status,403);
+  assert.equal((await request('/api/v1/cms/providers')).status,403);
+  assert.equal((await request('/assets/cms/private/not-read.webp')).status,403);
+  c.control.sqlite.prepare('UPDATE auth_user SET email_verified=1').run();
+  assert.equal((await request('/api/v1/cms/providers')).status,200);
+ }finally{c.close();}
+});
+test('hashed account throttles apply across different client IPs for one sign-in identity',async()=>{
+ const c=await context();try{
+  for(let attempt=0;attempt<10;attempt++){
+   const response=await c.request('/api/auth/sign-in/email','POST',{email:'attempts@example.test',password:'Wrong-password-94'},'',{'CF-Connecting-IP':'203.0.113.'+(attempt+1)});
+   assert.equal(response.status,401);
+  }
+  const limited=await c.request('/api/auth/sign-in/email','POST',{email:'attempts@example.test',password:'Wrong-password-94'},'',{'CF-Connecting-IP':'203.0.113.99'});
+  assert.equal(limited.status,429);
+ }finally{c.close();}
+});
 test('text review preserves structure/media and detaches only changed narration',()=>{
  const before=structuredClone(source.module.pages[4]);
  before.guided={narration:'Notes',segments:[{block_id:before.blocks[0].id,text:'Recorded text',audio:'/audio/example.opus',audio_source:'human'}]};
@@ -128,5 +172,48 @@ test('expired/revoked invitations cannot register or be accepted, and a differen
   assert.ok(results.some(response=>response.status===200));assert.ok(results.every(response=>[200,400,409].includes(response.status)));
   assert.equal(c.control.sqlite.prepare('SELECT count(*) AS count FROM cms_grant').get()!.count,1);
   let limited=false;for(let i=0;i<22;i++){const response=await c.request('/api/v1/account/invitation','POST',{token:'f'.repeat(64)});if(response.status===429){limited=true;break;}assert.equal(response.status,400);}assert.equal(limited,true);
+ }finally{c.close();}
+});
+
+test('verified learners request, accept, download and lose access without acquiring CMS permissions',async()=>{
+ const c=await context('192.0.2.55');
+ try{
+  const owner=await c.setup(),db=c.control.sqlite;
+  const course='019a0640-0000-7000-8000-000000000001',second='019a0640-0000-7000-8000-000000000002';
+  const api='/api/v1/learning/',email='learner@example.test',origin='http://127.0.0.1:5190';
+  const user={email,password,name:'Test Learner'},join='/api/v1/account/learner-register';
+  assert.equal((await c.request(join,'POST',user)).status,404);
+  Object.assign(c.env,{ACCOUNT_EMAIL_MODE:'preview',LEARNER_ORIGIN:origin,PUBLISHED_CONTENT:{get:async(key:string)=>{assert.equal(key,'learner/'+'a'.repeat(64)+'.json');return {body:'sample'};}}});
+  for(const id of [course,second])db.prepare('INSERT INTO learner_course(id,provider_id,course_id,title,release_hash) VALUES(?,?,?,?,?)').run(id,id,'same','Course','a'.repeat(64));
+  await c.data(await c.request(join,'POST',user),201);
+  const cookie=await c.signIn(email);
+  const read=(path:string,session=cookie)=>c.request(api+path,'GET',undefined,session);
+  const change=(action:string,session=cookie,extra={})=>c.request(api+'change','POST',{action,course,...extra},session);
+  const download='download/'+course;
+  assert.equal((await read(download,'')).status,401);
+  assert.equal((await read(download)).status,403);
+  db.exec('UPDATE auth_user SET email_verified=1');
+  assert.equal((await read(download)).status,403);
+  assert.equal((await read('report')).status,403);
+  assert.equal((await c.request('/api/v1/cms/providers','GET',undefined,cookie)).status,403);
+  assert.equal((await change('invite',cookie,{email})).status,403);
+  assert.equal((await c.request('/api/v1/cms/providers','GET',undefined,cookie,{Origin:origin})).status,403);
+  await c.data(await change('request'),200);
+  const report=await c.data(await read('report',owner),200),id=report.access[0].id;
+  assert.equal(report.access[0].state,'requested');
+  assert.equal((await change('approve',cookie,{id})).status,403);
+  await c.data(await change('approve',owner,{id}),200);
+  assert.equal(await (await read(download)).text(),'sample');
+  assert.equal((await read('download/'+second)).status,403);
+  await c.data(await change('revoke',owner,{id}),200);
+  assert.equal((await read(download)).status,403);
+  assert.equal((await change('request')).status,403);
+  await c.data(await change('invite',owner,{email}),200);
+  assert.equal((await change('accept',owner)).status,409);
+  await c.data(await change('accept'),200);
+  assert.equal((await read(download)).status,200);
+  assert.equal((await change('accept')).status,409);
+  assert.equal(db.prepare('SELECT count(*) n FROM cms_grant').get()?.n,0);
+  assert.ok((await c.data(await read('report',owner),200)).history.some((r:any)=>r.action==='download-started'));
  }finally{c.close();}
 });

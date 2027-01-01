@@ -1,10 +1,11 @@
 // CMS-only, loaded on demand. Nothing here is imported by the learner renderer.
+import {apiUrl} from './api';
 let audioQueue=Promise.resolve<unknown>(undefined);
 let converter:Promise<import('@ffmpeg/ffmpeg').FFmpeg>|null=null;
 let idle:ReturnType<typeof setTimeout>|undefined;
 async function loadConverter(){
  if(!converter)converter=(async()=>{const {FFmpeg}=await import('@ffmpeg/ffmpeg'),ffmpeg=new FFmpeg();
-  try{await ffmpeg.load({coreURL:'/api/v1/cms/media-tools/ffmpeg-core.js',wasmURL:'/api/v1/cms/media-tools/ffmpeg-core.wasm'});return ffmpeg;}
+  try{await ffmpeg.load({coreURL:apiUrl('/v1/cms/media-tools/ffmpeg-core.js'),wasmURL:apiUrl('/v1/cms/media-tools/ffmpeg-core.wasm')});return ffmpeg;}
   catch(error){ffmpeg.terminate();converter=null;throw error;}
  })();
  return converter;

@@ -50,7 +50,8 @@ everywhere. Verify current regions/law at rollout.
 
 ## Current decision (October 20, 2026)
 
-ADR 0004 accepts separate Cloudflare D1 databases for nvi-control and nvi-content.
+ADR 0004 accepts separate shared Cloudflare D1 databases, now preferably named
+`access-control` and `course-content`, for platform identity and multi-provider course data.
 The first CMS uses Wrangler local D1 only. No remote database has been provisioned.
 Better Auth for central identity and SQLite-backed Durable Objects for workspace operational
 data are preferred proposals (ADR 0003/0005), pending implementation/operational validation.

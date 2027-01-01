@@ -85,8 +85,10 @@ fragment removal loses the action; reopen the original message if needed.
   installed implementation revokes sessions before changing the password. A later
   database failure can spend the link; request a new one rather than resetting data.
 - Existing origin/JSON checks, no-store responses and closed registration remain.
-  Local per-operation throttling is bounded to 20 POST attempts/minute per Worker
-  instance/database; distributed abuse protection is still a hosting prerequisite.
+   Control D1 migration 0003 adds atomic per-minute account limits: 20 per client IP
+   for each account operation, with tighter HMAC-keyed email-target limits for sign-in,
+   verification, reset and invitation requests. Raw IP/email values are not stored.
+   These limits do not replace Cloudflare edge abuse protection or limits for other APIs.
 - Account verification/reset/resend audit events contain actor/target IDs and status,
   never passwords, email bodies, bearer links or tokens. Password recovery does not
   verify an address or recover workspace encryption keys.

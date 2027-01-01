@@ -86,8 +86,17 @@
         "LOCAL_AUTHORING": "false",
         "AUTH_REQUIRED": "true",
         "CMS_STORAGE": "r2",
-        "PUBLIC_CONTENT_BUCKET": "novoapps-content",
-        "PUBLIC_CONTENT_BASE_URL": "https://pub-99c5b6d16ed64e6283483cda548e55f5.r2.dev"
+        "PUBLIC_CONTENT_BUCKET": "novoapps-content-staging",
+        "PUBLIC_CONTENT_BASE_URL": "https://api-test.novoapps.org",
+        "HOSTED_CMS": "true",
+        "ACCOUNT_EMAIL_MODE": "external",
+        "AUTH_ORIGIN": "https://api-test.novoapps.org",
+        "CMS_ORIGIN": "https://cms-test.novoapps.org",
+        "PLATFORM_ORIGIN": "https://app-test.novoapps.org",
+        "PREVIEW_ORIGIN": "https://cms-test.novoapps.org",
+        "CMS_DATASET_LABEL": "Staging",
+        "AI_CREDENTIAL_KEY_ID": "staging-v1",
+        "LEARNER_ORIGIN": "https://courses-test.novoapps.org"
       },
       "d1_databases": [
         {
@@ -106,11 +115,20 @@
       "r2_buckets": [
         {
           "binding": "DRAFT_MEDIA",
-          "bucket_name": "novoapps-drafts"
+          "bucket_name": "novoapps-drafts-staging"
         },
         {
           "binding": "PUBLISHED_CONTENT",
-          "bucket_name": "novoapps-content"
+          "bucket_name": "novoapps-content-staging"
+        }
+      ],
+      "name": "novoapps-api-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [
+        {
+          "pattern": "api-test.novoapps.org",
+          "custom_domain": true
         }
       ]
     }

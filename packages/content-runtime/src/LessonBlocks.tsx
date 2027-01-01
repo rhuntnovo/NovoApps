@@ -54,7 +54,8 @@ export function LessonBlocks({ blocks, revealed, activeId }: {
 }
 
 
-export function BlockIllustration({image}:{image:NonNullable<ContentBlock['image']>}){return <img class="lesson-illustration" src={image.small_src||image.src}
+function privateCmsMedia(value:string){try{const url=new URL(value,location.href);return url.hostname==='api.novoapps.org'&&url.pathname.startsWith('/cms/');}catch{return false;}}
+export function BlockIllustration({image}:{image:NonNullable<ContentBlock['image']>}){return <img class="lesson-illustration" crossOrigin={privateCmsMedia(image.small_src||image.src)?'use-credentials':undefined} src={image.small_src||image.src}
   srcSet={image.small_src?`${image.small_src} 384w, ${image.src} 768w`:undefined}
   sizes="(min-width: 1000px) 340px, (min-width: 700px) 300px, 240px" width={image.width} height={image.height}
   alt={image.alt} loading="lazy" decoding="async"

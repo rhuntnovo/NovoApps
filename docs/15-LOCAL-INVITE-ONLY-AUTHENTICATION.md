@@ -104,9 +104,12 @@ Account email is not represented as email-verified: local setup/manual link deli
 not verify ownership of the mailbox. Email verification/recovery must be added before hosting.
 
 Mutation requests require a trusted exact browser Origin and JSON; cross-site requests
-are rejected. Local in-memory rate limiting is deliberately not a distributed production
-abuse-control solution. Missing bindings or secrets fail closed in auth mode, and the
-non-loopback API restriction is retained even with AUTH_REQUIRED=true.
+are rejected. Control D1 migration 0003 adds atomic fixed-window throttles for account
+operations and sign-in, keyed by HMACs of client IP and selected email targets; raw values
+are not stored. These limits cover account/auth operations, not general CMS API traffic,
+and do not replace Cloudflare edge abuse controls. Missing bindings or secrets fail closed
+in auth mode, and the non-loopback API restriction is retained unless the separately
+validated HOSTED_CMS mode is explicitly enabled.
 
 The launcher creates ignored `services/api-worker/.dev.vars.auth` once with generated
 authentication/bridge secrets. It never reads or modifies `.dev.vars.local` or copies its

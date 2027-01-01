@@ -110,6 +110,8 @@ export function useNarration(options: Options) {
       // Reuse the media element activated by the learner's click. Creating a new
       // element after every reveal timer can lose playback permission on phones.
       const sound = player.current || (player.current = new Audio());
+      let privateCmsMedia=false;try{const source=new URL(segment.audio,location.href);privateCmsMedia=source.hostname==='api.novoapps.org'&&source.pathname.startsWith('/cms/');}catch{}
+      if(privateCmsMedia)sound.crossOrigin='use-credentials';else sound.removeAttribute('crossorigin');
       sound.src = segment.audio;
       audio.current = sound;
       setNotice('');

@@ -1,5 +1,6 @@
 import {r2Mode,publicationSettings,storePrepared,privateBucket,type StorageEnvironment} from './r2-storage';
 import {publishR2} from './r2-publishing';
+import {boundedJson} from './request-body';
 import {requestActor} from './authorization';
 import {Hono} from 'hono';
 import {z} from 'zod';
@@ -20,7 +21,7 @@ async function bridge(env:Env,path:string,body?:unknown){
  if(!result.ok)throw new ContentError(400,data.error||'Media operation failed');
  return data;
 }
-async function body(request:Request,limit=38*1024*1024){const text=await request.text();if(text.length>limit)throw new ContentError(400,'Media input is too large');try{return JSON.parse(text);}catch{throw new ContentError(400,'Invalid media request');}}
+async function body(request:Request,limit=38*1024*1024){return boundedJson(request,limit);}
 const inputSchema=z.object({expectedRevision:z.number().int().positive(),blockId:z.string().min(1).max(150),
  script:z.string().max(4096).optional(),description:z.string().min(1).max(2000).optional(),
  generationId:z.string().uuid().optional(),prepared:z.boolean().optional(),smallData:z.string().max(6*1024*1024).optional(),source:z.enum(['human','ai']).optional(),

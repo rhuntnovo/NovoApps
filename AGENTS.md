@@ -1,5 +1,35 @@
 # NovoApps --- Collaboration Context for Codex / AI Coding Agents
 
+## Staging learner pilot (December 29, 2026)
+
+Read docs/21 before learner access work. The test domains use dedicated staging
+Workers, databases, private draft and release buckets, and separate secrets.
+Only staging enables the learner registration route, conditional on verified
+account email infrastructure. Native public signup and remote bootstrap stay
+closed. Preserve production until a separate rollout is approved. Never deploy
+the public learner bundle to staging or treat the staging build as a production
+access-control migration.
+
+## Current hosted pilot (November 7, 2026)
+
+Read ADR 0019 and docs/20 before hosted/security work. API, account portal and CMS
+are deployed at api/app/cms.novoapps.org. This supersedes older current-state
+claims below that CMS/D1 remain local; historical validation limits still apply.
+Production D1 is access-control/course-content. Hosted content/media require
+verified email, exact HTTPS origins and fail-closed configuration. Remote owner
+bootstrap and public signup stay unavailable. Credentials remain write-only
+encrypted values with separate Worker Secrets.
+
+Security corrections are deployed: bounded byte streams before
+JSON parsing; account framing denied and CMS preview same-origin only. Production
+private media remains novoapps-drafts. Staging config targets novoapps-drafts-staging,
+which is private and seeded/verified from the original staging snapshot.
+Import tooling refuses remote production draft
+writes; explicit read-only verification is allowed. Do not seed/restore staging into
+production or move existing media implicitly. Local emulation retains existing
+names/state. See ADR 0019/docs/16/20 for deployment records and remaining
+backup/recovery, monitoring and browser/device validation.
+
 Read this file first before changing the repository. Then read the
 relevant files in `docs/`.
 

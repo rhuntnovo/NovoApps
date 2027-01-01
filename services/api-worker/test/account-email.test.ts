@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile,readdir} from 'node:fs/promises';
 import {app} from '../src/index';
+import {accountEmailMode,accountLink,activeEmailMode,assertExternalDeliveryReady} from '../src/account-email';
 const source=JSON.parse(await readFile(new URL('../../../newvines-learning/public/courses/nvi-fgmm-m01.en-global.json',import.meta.url),'utf8'));
 function binding(){
  const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
@@ -54,6 +55,20 @@ test('verification previews are owner-only, token-free in lists, expiring and ex
   t.mock.timers.enable({apis:['Date'],now:Date.now()+3601000});
   await c.data(await c.request('/api/v1/account/verify-email','POST',{token}),400);assert.equal((await previews(c,owner)).length,0);
  }finally{t.mock.timers.reset();c.close();}
+});
+test('external account email mode requires the validated hosted runtime and builds links on the platform origin',async()=>{
+ const c=await context();try{
+  const hosted={...c.env,HOSTED_CMS:'true',LOCAL_AUTHORING:'false',AUTH_REQUIRED:'true',CMS_STORAGE:'r2',ACCOUNT_EMAIL_MODE:'external',
+  AUTH_ORIGIN:'https://api.novoapps.org',CMS_ORIGIN:'https://cms.novoapps.org',PLATFORM_ORIGIN:'https://app.novoapps.org',PREVIEW_ORIGIN:'https://cms.novoapps.org',
+   AI_CREDENTIAL_MASTER_KEY:'22'.repeat(32),AI_CREDENTIAL_KEY_ID:'test-v1',DRAFT_MEDIA:{},PUBLISHED_CONTENT:{}};
+  assert.equal(accountEmailMode(hosted), 'external');
+    assert.equal(await activeEmailMode(hosted),'external');
+  assert.equal(new URL(accountLink(hosted,'invite','abc')).origin,'https://app.novoapps.org');
+  await assert.rejects(assertExternalDeliveryReady(hosted));
+  assert.throws(()=>accountEmailMode({...hosted,LOCAL_AUTHORING:'true'}));
+  assert.throws(()=>accountEmailMode({...hosted,AUTH_ORIGIN:'http://api.novoapps.org'}));
+  assert.throws(()=>accountEmailMode({...c.env,ACCOUNT_EMAIL_MODE:'external'}));
+ }finally{c.close();}
 });
 
 test('new invitation access requires verification; reviewers cannot read the development mailbox or gain extra roles',async()=>{
@@ -129,7 +144,9 @@ test('email endpoints retain origin, local-only and native-route boundaries, and
   await c.data(await c.request('/api/v1/account/forgot-password','POST',{email:'owner@example.test'},'',{Origin:'https://evil.test'}),403);
   for(const env of [{...c.env,ACCOUNT_EMAIL_MODE:'external'},{...c.env,PLATFORM_ORIGIN:'https://example.test'},{...c.env,LOCAL_AUTHORING:'false'}])assert.ok([403,503].includes((await app.fetch(new Request(c.env.AUTH_ORIGIN+'/api/v1/account/status'),env)).status));
   await c.data(await c.request('/api/v1/account/email-previews/clear','POST',{},owner),200);
-  for(let i=0;i<20;i++)await c.data(await c.request('/api/v1/account/forgot-password','POST',{email:'unknown@example.test'}),200);
+  for(let i=0;i<3;i++)await c.data(await c.request('/api/v1/account/forgot-password','POST',{email:'unknown@example.test'}),200);
+  await c.data(await c.request('/api/v1/account/forgot-password','POST',{email:'unknown@example.test'}),429);
+  for(let i=0;i<16;i++)await c.data(await c.request('/api/v1/account/forgot-password','POST',{email:'unknown'+i+'@example.test'}),200);
   await c.data(await c.request('/api/v1/account/forgot-password','POST',{email:'owner@example.test'}),429);assert.equal((await previews(c,owner)).length,0);
  }finally{c.close();}
 });

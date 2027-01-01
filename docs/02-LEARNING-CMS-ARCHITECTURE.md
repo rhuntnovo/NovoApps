@@ -156,7 +156,7 @@ Draft wording changes require an explicit unlock and are flagged for review.
 Export is draft-only; there is no publish or canonical-approval operation yet.
 
 The API is restricted to localhost development and has no production binding/opt-in.
-Next: Better Auth with separate nvi-control D1, authenticated editor identity and
+Next: Better Auth with the shared `access-control` D1, authenticated editor identity and
 content permissions; then review/approval, media management, translation schema and
 controlled R2 publishing. Do not provision workspace Durable Objects just for the CMS.
 See ADR 0004 for accepted D1 separation and ADRs 0003/0005 for proposals to validate.

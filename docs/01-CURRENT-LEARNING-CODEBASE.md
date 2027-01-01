@@ -4,7 +4,8 @@
 
 Current deployed baseline: **v0.8.4** (October 23, 2026). Stack: Vite + Preact +
 TypeScript + PWA/offline support + Cloudflare Workers Static Assets.
-Node/npm workflow. Worker: `novoapps-newvines`.
+Node/npm workflow. Current Worker: `novoapps-courses`, served at
+https://courses.novoapps.org.
 
 Canonical Module 1 file: `public/courses/nvi-fgmm-m01.en-global.json`.
 Model: Course ? Module ? Page ? Content Blocks. The module has 20 pages:

@@ -51,7 +51,7 @@ export function NarrationMedia({owner,text,disabled,onAudio,onRecording,allowRec
  </dialog>}
  </div>;
 }
-export function BlockImage({owner,alt,src,text,disabled,onImage,onDescription,allowUpload=true,allowAI=true}:{allowUpload?:boolean;allowAI?:boolean;owner:MediaOwner;alt:string;src?:string;text:string;disabled:boolean;onDescription:(value:string)=>void;onImage:(value:any)=>void}){
+export function BlockImage({owner,alt,src,crossOrigin,text,disabled,onImage,onDescription,allowUpload=true,allowAI=true}:{allowUpload?:boolean;allowAI?:boolean;owner:MediaOwner;alt:string;src?:string;crossOrigin?:'use-credentials';text:string;disabled:boolean;onDescription:(value:string)=>void;onImage:(value:any)=>void}){
  const [description,setDescription]=useState(alt),[working,setWorking]=useState(false),[error,setError]=useState('');
  useEffect(()=>setDescription(alt),[alt]);
  async function run(kind:string,file?:File){
@@ -73,7 +73,7 @@ export function BlockImage({owner,alt,src,text,disabled,onImage,onDescription,al
   <div className="image-label-row"><label>Image Description<input value={description} onChange={event=>{setDescription(event.target.value);onDescription(event.target.value);}} placeholder="Describe the image you want"/></label>
    <button disabled={!allowAI||disabled||working||!description.trim()} onClick={()=>void run('image-generate')}>Generate Image</button></div>
   {allowUpload&&<label className="upload-control">Upload Image<input type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled||working||!description.trim()} onChange={event=>{const file=event.target.files?.[0];if(file)void run('image-upload',file);event.target.value='';}}/></label>}
-  {src&&<img src={src} alt={alt} className="editor-image"/>}
+    {src&&<img src={src} crossOrigin={crossOrigin} alt={alt} className="editor-image"/>}
   {disabled&&<small>Save this block before adding media.</small>}
   {working&&<p role="status">Creating and optimizing image…</p>}{error&&<p className="inline-error" role="alert">{error}</p>}
  </section>;

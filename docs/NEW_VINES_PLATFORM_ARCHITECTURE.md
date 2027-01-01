@@ -406,7 +406,7 @@ The project should not adopt an ORM merely for consistency if direct SQLite acce
 Recommended database:
 
 ```text
-nvi-control
+access-control
 ```
 
 Technology:
@@ -754,7 +754,7 @@ The CMS should be treated separately from workspace operational applications.
 Recommended database:
 
 ```text
-nvi-content
+course-content
 ```
 
 Technology:

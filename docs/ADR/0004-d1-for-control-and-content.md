@@ -17,11 +17,11 @@ These workloads are centrally managed and do not require one database per tenant
 Use separate Cloudflare D1 databases:
 
 ```text
-nvi-control
-nvi-content
+access-control
+course-content
 ```
 
-### `nvi-control`
+### `access-control`
 
 Stores platform-level data such as:
 
@@ -38,7 +38,7 @@ Stores platform-level data such as:
 - Platform configuration
 - Audit metadata
 
-### `nvi-content`
+### `course-content`
 
 Stores course-authoring data such as:
 
@@ -71,6 +71,12 @@ Use **Drizzle ORM** for schema definitions and migrations unless a simpler direc
 
 ## Consequences
 
-The Learning PWA does not query `nvi-content` directly for routine course presentation.
+The Learning PWA does not query `course-content` directly for routine course presentation.
 
 Published content is exported from the CMS into versioned JSON/media packages distributed through Cloudflare storage/CDN.
+
+## Naming clarification (2026-11-06)
+
+The original `nvi-control` / `nvi-content` names are replaced as the preferred names for future production databases because the databases serve the multi-provider NovoApps platform, not only New Vines International. Use one shared `access-control` database for platform identities and provider-scoped grants, and one shared `course-content` database for courses from multiple providers. This does not create one database per provider.
+
+Local emulator names remain unchanged to preserve state. As of December 24, 2026 staging uses `access-control-staging` and `course-content-staging`. Production `access-control` and `course-content` have since been provisioned and imported; see docs/16 and ADR 0019. Staging D1 remains a separate point-in-time copy.

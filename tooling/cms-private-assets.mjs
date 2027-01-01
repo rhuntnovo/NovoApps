@@ -4,6 +4,7 @@ import {readFile,readdir,stat,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {privateAssetsTarget} from './private-assets-target.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url)),service=path.join(root,'services/api-worker'),args=process.argv.slice(2),remote=args.includes('--remote'),verify=args.includes('--verify');
 const manifestArgument=args.indexOf('--manifest'),manifestFile=manifestArgument>=0?path.resolve(args[manifestArgument+1]):null;
 if(remote&&!manifestFile)throw Error('Remote uploads require an explicit verified private import manifest.');
@@ -21,9 +22,17 @@ if(manifestFile){
 // Host the ~31 MB core in private R2, not Workers Static Assets (25 MiB/file).
 for(const name of ['ffmpeg-core.js','ffmpeg-core.wasm'])objects.push({key:'tools/ffmpeg/0.12.10/'+name,file:path.join(root,'node_modules/@ffmpeg/core/dist/esm',name)});
 const unique=[...new Map(objects.map(object=>[object.key,object])).values()];
-const customConfig=args.indexOf('--config'),customState=args.indexOf('--persist-to');
-if(remote&&(customConfig>=0||customState>=0))throw Error('Custom config/state is local-only.');
-const configArgs=[...(customConfig>=0?['--config',path.resolve(args[customConfig+1])]:['--env',remote?'staging':'storage']),...(remote?['--remote']:['--local','--persist-to',customState>=0?path.resolve(args[customState+1]):'.wrangler/state'])];
+const customConfig=args.indexOf('--config'),targetConfigIndex=args.indexOf('--target-config'),targetConfigFile=targetConfigIndex>=0?path.resolve(args[targetConfigIndex+1]):null,customState=args.indexOf('--persist-to');
+if(remote&&(customConfig>=0||customState>=0))throw Error('Use --target-config for an explicit private remote target.');
+let targetConfig;
+if(targetConfigFile){
+ const directory=path.dirname(manifestFile),target=JSON.parse(await readFile(targetConfigFile,'utf8'));
+ if(!remote||!targetConfigFile.startsWith(directory+path.sep))throw Error('Remote target config must be inside the verified import directory.');
+ targetConfig=target;
+}
+const configured=JSON.parse(await readFile(customConfig>=0?path.resolve(args[customConfig+1]):path.join(service,'wrangler.jsonc'),'utf8'));
+const bucket=privateAssetsTarget(targetConfig||(customConfig>=0?configured:configured.env[remote?'staging':'storage']),{remote,verify});
+const configArgs=targetConfigFile?['--config',targetConfigFile,'--remote']:[...(customConfig>=0?['--config',path.resolve(args[customConfig+1])]:['--env',remote?'staging':'storage']),...(remote?['--remote']:['--local','--persist-to',customState>=0?path.resolve(args[customState+1]):'.wrangler/state'])];
 const temporary=path.join(service,'.wrangler/asset-transfer',String(Date.now()));let commandNumber=0;await mkdir(temporary,{recursive:true});
 async function cli(input){return new Promise((resolve,reject)=>{const child=spawn(process.execPath,[path.join(root,'node_modules/wrangler/bin/wrangler.js'),...input],{cwd:service,stdio:['ignore','pipe','pipe'],windowsHide:true});let output='';for(const stream of [child.stdout,child.stderr])stream.on('data',value=>{output+=value;});child.on('error',reject);const log=path.join(temporary,'command-'+(++commandNumber)+'.log');child.on('exit',async code=>{try{await writeFile(log,output);code?reject(Error('Private asset transfer failed; see '+log)):resolve(output);}catch(error){reject(error);}});});}
 const stateDirectory=customState>=0?path.resolve(args[customState+1]):path.join(service,'.wrangler/state');
@@ -33,8 +42,8 @@ let next=0,done=0,skipped=0;const reports=[];
 const transfers=await Promise.allSettled(Array.from({length:remote?3:1},async(_,worker)=>{
  while(next<unique.length){const object=unique[next++],data=await readFile(object.file),hash=sha(data);
   if(!remote&&!verify&&cache[object.key]===hash){skipped++;reports.push({key:object.key,bytes:data.length,sha256:hash});done++;continue;}
-  if(verify){const target=path.join(temporary,'verify-'+worker);await cli(['r2','object','get','novoapps-drafts/'+object.key,'--file',target,...configArgs]);if(sha(await readFile(target))!==hash)throw Error('Remote private asset verification failed.');}
-  else await cli(['r2','object','put','novoapps-drafts/'+object.key,'--file',object.file,'--content-type',types[path.extname(object.file)]||'application/octet-stream','--cache-control','no-store',...configArgs]);
+  if(verify){const target=path.join(temporary,'verify-'+worker);await cli(['r2','object','get',bucket+'/'+object.key,'--file',target,...configArgs]);if(sha(await readFile(target))!==hash)throw Error('Remote private asset verification failed.');}
+  else await cli(['r2','object','put',bucket+'/'+object.key,'--file',object.file,'--content-type',types[path.extname(object.file)]||'application/octet-stream','--cache-control','no-store',...configArgs]);
   reports.push({key:object.key,bytes:data.length,sha256:hash});done++;if(done%10===0||done===unique.length)console.log((verify?'Verified ':'Stored ')+done+' / '+unique.length+' private objects');
  }
 }));

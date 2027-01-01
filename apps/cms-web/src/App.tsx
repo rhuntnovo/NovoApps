@@ -2,7 +2,7 @@ import { useEffect,useMemo,useRef,useState } from 'react';
 import { courseSchema,templateSchema,appendBlock,newAuthoringId,sameBlockIds,
   type AuthoringModule,type CoursePage,type Provider } from '@novoapps/content-model';
 import type {Access} from './Access';
-import { api } from './api';
+import { api,apiAssetCrossOrigin,apiAssetUrl } from './api';
 import { CreateDialog,AISettings,type FormSpec,type AIStatus } from './Forms';
 import { PromptFields,TranslationFields } from './PageFields';
 import {NarrationMedia,BlockImage} from './MediaAuthoring';
@@ -15,12 +15,15 @@ type ModuleSummary={id:string;courseId:string;providerId:string;providerName:str
   sourceModuleId:string|null;course:{title:string};module:{title:string;number:number}};
 type CourseSummary={id:string;providerId:string;canonicalId:string;locale:string;sourceCourseId:string|null;
   metadata:{title:string;language:string;country:string}};
-const previewOrigin=new URL(import.meta.env.VITE_PREVIEW_ORIGIN||'http://127.0.0.1:5175').origin;
+const previewAddress=new URL(import.meta.env.VITE_PREVIEW_ORIGIN||'http://127.0.0.1:5175/');
+const previewOrigin=previewAddress.origin;
+const previewUrl=previewAddress.href.endsWith('/')?previewAddress.href:previewAddress.href+'/';
 export function App({access}:{access:Access}){
   const owner=access.owner;
+  const staging=access.datasetLabel==='Staging';
+  const isStorageSandbox=access.datasetLabel==='Storage Sandbox';
   const platform=import.meta.env.VITE_PLATFORM_ORIGIN||'http://127.0.0.1:5176';
   const [providers,setProviders]=useState<Provider[]>([]),[courses,setCourses]=useState<CourseSummary[]>([]);
-  const isStorageSandbox=access.datasetLabel==='Storage Sandbox';
   const [modules,setModules]=useState<ModuleSummary[]>([]),[providerId,setProviderId]=useState('');
   const [courseId,setCourseId]=useState(''),[module,setModule]=useState<AuthoringModule|null>(null);
   const [pageId,setPageId]=useState(''),[draft,setDraft]=useState<CoursePage|null>(null);
@@ -53,6 +56,7 @@ export function App({access}:{access:Access}){
   function contextLabel(course:CourseSummary){try{return new Intl.DisplayNames(['en'],{type:'language'}).of(course.metadata.language)+' · '+(course.metadata.country.toLowerCase()==='global'?'Global':new Intl.DisplayNames(['en'],{type:'region'}).of(course.metadata.country.toUpperCase()))+(!course.sourceCourseId?' (Primary)':'');}catch{return course.locale;}}
   function chooseCourse(id:string){if(!mayLeave())return;setCourseId(id);const selected=modules.find(item=>item.courseId===id&&item.canonicalId===module?.course.module.id)||modules.find(item=>item.courseId===id);if(selected)void action(async()=>{await loadModule(selected.id,pageId);});else{setModule(null);setDraft(null);}}
   const writable=owner||!!module&&access.grants.some(grant=>grant.provider_id===module.provider.id&&grant.locale===module.course.language+'-'+module.course.country.toLowerCase()&&grant.course_id===primaryCourseId);
+  const wordingLocked=!!module&&!module.sourceModuleId&&!unlock;
   const mediaOwner=(blockId:string)=>({moduleId:module!.id,pageId:summary!.id,blockId,expectedRevision:summary!.revision});
   function mayLeave(){return !busy&&!recording&&(!dirty||window.confirm('Discard unsaved draft changes?'));}
   function selectPage(selected:AuthoringModule,id:string){
@@ -86,7 +90,12 @@ export function App({access}:{access:Access}){
   },[dirty,busy,recording]);
   useEffect(()=>{
     if(!validated.success)return;
-    const payload={type:'NOVOAPPS_CMS_PREVIEW',course:validated.data,pageId,mode,
+    const course=structuredClone(validated.data);
+    for(const page of course.module.pages){
+      page.blocks=page.blocks.map(block=>block.image?{...block,image:{...block.image,src:apiAssetUrl(block.image.src)!,small_src:apiAssetUrl(block.image.small_src)}}:block);
+      if(page.guided?.segments)page.guided.segments=page.guided.segments.map(segment=>({...segment,audio:apiAssetUrl(segment.audio)}));
+    }
+    const payload={type:'NOVOAPPS_CMS_PREVIEW',course,pageId,mode,
       provider:{name:module?.provider.name,slug:module?.provider.slug}};
     latestPreview.current=payload;
     const timer=window.setTimeout(()=>frame.current?.contentWindow?.postMessage(payload,previewOrigin),200);
@@ -282,7 +291,7 @@ export function App({access}:{access:Access}){
         {collapsed?<div className="editor-rail"><button aria-label="Expand Content Editor" onClick={()=>setCollapsed(false)}>›<span>Edit Content</span></button></div>:<main className="editor">
 
           <div className="editor-heading"><div><span className="eyebrow">Page {module.course.module.pages.findIndex(page=>page.id===pageId)+1} Of {module.pages.length}</span><button className="text-button" aria-label="Collapse Content Editor" onClick={()=>setCollapsed(true)}>‹ Collapse Editor</button></div>
-            <div className="save-controls"><div><button disabled={!dirty||busy||recording} onClick={()=>{if(window.confirm('Discard unsaved changes on this page?'))selectPage(module,pageId);}}>Cancel</button><button className="primary" disabled={!writable||!dirty||busy||recording||!validated.success} onClick={()=>void save()}>Save</button></div><small role="status">{dirty?'Unsaved Changes':'Saved · Revision '+summary?.revision}</small></div></div>
+            <div className="save-controls"><div><button disabled={!dirty||busy||recording} onClick={()=>{if(window.confirm('Discard unsaved changes on this page?'))selectPage(module,pageId);}}>Cancel</button>{writable&&!module.sourceModuleId&&<button type="button" className={unlock?'primary wording-toggle':'wording-toggle'} aria-pressed={unlock} title={'Create Wording Changes For Review\nOriginal wording and previous revisions are retained.'} disabled={busy||recording} onClick={()=>setUnlock(value=>!value)}>{unlock?'Disable Wording Changes':'Revise Wording'}</button>}<button className="primary" disabled={!writable||!dirty||busy||recording||!validated.success} onClick={()=>void save()}>Save</button></div><small role="status">{dirty?'Unsaved Changes':'Saved · Revision '+summary?.revision}</small></div></div>
           <h2>{savedPage?.title}</h2>
           {importInfo&&<p className="muted">PowerPoint Source: Slide {savedPage?.source_slide} · {importInfo.filename}</p>}
           {importInfo?.issues?.filter(issue=>issue.source_slide===savedPage?.source_slide).map((issue,index)=><p className="review-note" key={index}>Source Review: {issue.note}</p>)}
@@ -297,44 +306,43 @@ export function App({access}:{access:Access}){
             <button key={value} role="tab" aria-selected={tab===value} onClick={()=>setTab(value)}>{label}</button>)}</div>
           <fieldset disabled={busy||!writable}>
             {draft&&tab==='content'&&<>
-              {writable&&!module.sourceModuleId&&<label className="wording-lock"><input type="checkbox" checked={unlock} onChange={event=>setUnlock(event.target.checked)}/><span>Create Wording Changes For Review<small>Original imported wording and previous revisions are retained.</small></span></label>}
-              <label>Page Title<input value={draft.title} readOnly={!module.sourceModuleId&&!unlock} onChange={event=>edit({title:event.target.value})}/></label>
+              <label>Page Title<input value={draft.title} readOnly={wordingLocked} onChange={event=>edit({title:event.target.value})}/></label>
               <label>Page Layout<select disabled={!owner} value={draft.template||'teaching'} onChange={event=>edit({template:event.target.value as CoursePage['template'],layout:event.target.value,presentation:{...draft.presentation,reveal_blocks:!['title','prayer'].includes(event.target.value)}})}>{templateSchema.options.map(value=><option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className="wording-lock"><input type="checkbox" disabled={!owner} checked={!!draft.presentation?.reveal_blocks} onChange={event=>edit({presentation:{...draft.presentation,reveal_blocks:event.target.checked}})}/><span>Reveal Content Section By Section</span></label>
               <div className="section-heading"><h3>Content Blocks</h3>{owner&&!module.sourceModuleId&&<button onClick={createBlock}>Add Content Block</button>}</div>
               {draft.blocks.map((block,index)=><section className="block-card" key={block.id}>
                 <div className="block-heading"><strong>{block.type==='title'?'Title':'Section '+draft.blocks.slice(0,index+1).filter(item=>item.type!=='title').length}</strong><select disabled={!owner} aria-label={'Content Block Type For Section '+(index+1)} value={block.type} onChange={event=>changeBlockType(block.id,event.target.value)}>{Array.from(new Set(['paragraph','scripture','concept','step','list','table','flow','question','prayer','title',block.type])).map(type=><option key={type} value={type}>{titleCase(type)}</option>)}</select>
                   <button aria-label={'Move block '+(index+1)+' up'} disabled={!owner||index===0} onClick={()=>moveBlock(index,-1)}>↑</button><button aria-label={'Move block '+(index+1)+' down'} disabled={!owner||index===draft.blocks.length-1} onClick={()=>moveBlock(index,1)}>↓</button></div>
-                <textarea aria-label={'Text for '+block.id} rows={Math.min(12,Math.max(3,block.text.split('\n').length+1))} readOnly={!module.sourceModuleId&&!unlock} value={block.text}
+                <textarea aria-label={'Text for '+block.id} rows={Math.min(12,Math.max(3,block.text.split('\n').length+1))} readOnly={wordingLocked} value={block.text}
                   onChange={event=>edit({blocks:draft.blocks.map(item=>item.id===block.id?{...item,text:event.target.value}:item)})}/>
                 <small className="stable-id">{block.id}{block.icon?' · '+block.icon+' icon retained':''}</small>
                 {block.type==='table'&&<p className="editor-help">Table rows use one line each, with tabs between columns. Empty cells preserve the column positions.</p>}
 
-                {(owner||aiCaps.images)&&<BlockImage allowUpload={owner} allowAI={aiCaps.images} text={block.text} owner={mediaOwner(block.id)} alt={block.image?.alt||''} src={block.image?.src} disabled={busy||!savedPage?.blocks.some(item=>item.id===block.id)} onDescription={value=>{if(block.image)edit({blocks:draft.blocks.map(item=>item.id===block.id?{...item,image:{...item.image!,alt:value}}:item)});}} onImage={image=>edit({blocks:draft.blocks.map(item=>item.id===block.id?{...item,image}:item)})}/>}
+                {(owner||aiCaps.images)&&<BlockImage allowUpload={owner} allowAI={aiCaps.images} text={block.text} owner={mediaOwner(block.id)} alt={block.image?.alt||''} src={apiAssetUrl(block.image?.src)} crossOrigin={apiAssetCrossOrigin(block.image?.src)} disabled={busy||!savedPage?.blocks.some(item=>item.id===block.id)} onDescription={value=>{if(block.image)edit({blocks:draft.blocks.map(item=>item.id===block.id?{...item,image:{...item.image!,alt:value}}:item)});}} onImage={image=>edit({blocks:draft.blocks.map(item=>item.id===block.id?{...item,image}:item)})}/>}
                 {owner&&!module.sourceModuleId&&<button className="text-button danger" disabled={draft.blocks.length<2} onClick={()=>deleteBlock(block.id)}>Delete Content Block</button>}
 
               </section>)}
             </>}
             {draft&&tab==='reflections'&&<>
               <p className="editor-help">Individual and group questions work in both Self Paced and Guided.</p>
-              <PromptFields textOnly={!owner} label="Individual Reflection" value={draft.reflection} onChange={value=>edit({reflection:value})}/>
-              <PromptFields textOnly={!owner} label="Group / Facilitator Question" value={draft.guided?.facilitator} onChange={value=>edit({guided:{...draft.guided,narration:draft.guided?.narration||'',facilitator:value}})}/>
+              <PromptFields textOnly={!owner} readOnly={wordingLocked} label="Individual Reflection" value={draft.reflection} onChange={value=>edit({reflection:value})}/>
+              <PromptFields textOnly={!owner} readOnly={wordingLocked} label="Group / Facilitator Question" value={draft.guided?.facilitator} onChange={value=>edit({guided:{...draft.guided,narration:draft.guided?.narration||'',facilitator:value}})}/>
             </>}
             {draft&&tab==='narration'&&<>
               <p className="editor-help">Narration maps to canonical content blocks. Adding a script uses browser voice until a recording is explicitly attached. Editing a recorded script detaches its old audio reference; the original file is retained.</p>
-              <button disabled={!owner||!draft.blocks.some(block=>block.type!=='title')} onClick={()=>{
+              <button disabled={!owner||wordingLocked||!draft.blocks.some(block=>block.type!=='title')} onClick={()=>{
                 const existing=new Map(draft.guided?.segments?.map(segment=>[segment.block_id,segment]));
                 edit({guided:{...draft.guided,narration:draft.guided?.narration||'',narration_mode:draft.guided?.narration_mode||'browser_tts',
                   segments:draft.blocks.filter(block=>block.type!=='title').map(block=>existing.get(block.id)||{block_id:block.id,text:block.text||'Add narration'})}});
               }}>{draft.guided?.segments?.length?'Add Mappings For New Blocks':'Add Narration For Content Blocks'}</button>
-              {draft.guided&&<label>Page Narration Notes<textarea rows={3} value={draft.guided.narration} onChange={event=>edit({guided:{...draft.guided!,narration:event.target.value}})}/></label>}
+              {draft.guided&&<label>Page Narration Notes<textarea rows={3} readOnly={wordingLocked} value={draft.guided.narration} onChange={event=>edit({guided:{...draft.guided!,narration:event.target.value}})}/></label>}
               {!!draft.guided?.segments?.length&&<label>Playback<select disabled={!owner} value={draft.guided.narration_mode||'marin_opus'} onChange={event=>edit({guided:{...draft.guided!,narration_mode:event.target.value as 'browser_tts'|'marin_opus'}})}><option value="browser_tts">Browser Voice</option><option value="marin_opus">Recorded Opus Audio</option></select></label>}
               {draft.guided?.segments?.map((segment,index)=><section className="narration-card" key={segment.block_id}><label>Section {index+1}
-                <textarea rows={4} value={segment.text} onChange={event=>edit({guided:{...draft.guided!,segments:draft.guided!.segments!.map(item=>{if(item.block_id!==segment.block_id)return item;const {audio:_audio,audio_source:_source,...rest}=item;return {...rest,text:event.target.value};})}})}/>
+                <textarea rows={4} readOnly={wordingLocked} value={segment.text} onChange={event=>edit({guided:{...draft.guided!,segments:draft.guided!.segments!.map(item=>{if(item.block_id!==segment.block_id)return item;const {audio:_audio,audio_source:_source,...rest}=item;return {...rest,text:event.target.value};})}})}/>
                 <small>{segment.audio||'No recording attached'}</small>
                 <span className="media-location-label">Narration File Location</span><input readOnly={!owner} aria-label={'Narration File Location For '+segment.block_id} placeholder="/audio/approved-recording.opus (optional)" value={segment.audio||''} onChange={event=>edit({guided:{...draft.guided!,segments:draft.guided!.segments!.map(item=>{if(item.block_id!==segment.block_id)return item;const next={...item};if(event.target.value)next.audio=event.target.value;else delete next.audio;return next;})}})}/>
               </label>
-                {segment.audio&&<audio controls preload="none" src={segment.audio}/>}
+                {segment.audio&&<audio controls crossOrigin={apiAssetCrossOrigin(segment.audio)} preload="none" src={apiAssetUrl(segment.audio)}/>}
                 {(owner||aiCaps.narration)&&<NarrationMedia allowRecording={owner} allowAI={aiCaps.narration} owner={mediaOwner(segment.block_id)} text={segment.text} disabled={busy||!savedPage?.blocks.some(block=>block.id===segment.block_id)} onRecording={setRecording} onAudio={(audio,source)=>edit({guided:{...draft.guided!,narration_mode:'marin_opus',segments:draft.guided!.segments!.map(item=>item.block_id===segment.block_id?{...item,audio,audio_source:source}:item)}})}/>}
               </section>)}
             </>}
@@ -352,12 +360,12 @@ export function App({access}:{access:Access}){
         <section className="preview-panel" aria-label="Lesson preview">
 
           <div className="preview-toolbar"><div><span className="eyebrow">Live Preview</span><h2>The Learner Experience</h2></div><label>Screen<select value={device} aria-label="Preview Screen Size" onChange={event=>setDevice(event.target.value as keyof typeof screens)}>{Object.entries(screens).map(([value,screen])=><option key={value} value={value}>{screen.label}</option>)}</select></label></div>
-          <div className="preview-scroll"><div className={'preview-device '+(device.startsWith('phone')?'phone':'')} style={{width:screens[device].width,height:screens[device].height}}><iframe ref={frame} title="Course preview" src={previewOrigin} onLoad={()=>frame.current?.contentWindow?.postMessage(latestPreview.current,previewOrigin)}/></div></div>
+          <div className="preview-scroll"><div className={'preview-device '+(device.startsWith('phone')?'phone':'')} style={{width:screens[device].width,height:screens[device].height}}><iframe ref={frame} title="Course preview" src={previewUrl} onLoad={()=>frame.current?.contentWindow?.postMessage(latestPreview.current,previewOrigin)}/></div></div>
           <p className="preview-caption">Actual course rendering. Drafts and local review status do not publish content.</p>
         </section>
       </div>}
-    {published&&!isStorageSandbox&&<a className="published-link" href={published} target="_blank" rel="noreferrer">Open Published Module JSON</a>}
-    {showPublish&&module&&<Publishing module={module} sandbox={isStorageSandbox} onClose={()=>setShowPublish(false)} onPublished={(value,auditPending)=>{setPublished(value);setNotice((isStorageSandbox?'Module published in the local storage sandbox. Public content is unchanged.':'Module published to Cloudflare content storage.')+(auditPending?' Publication completed, but audit bookkeeping needs reconciliation before publishing again.':''));}}/>}
+    {published&&!staging&&!isStorageSandbox&&<a className="published-link" href={published} target="_blank" rel="noreferrer">Open Published Module JSON</a>}
+    {showPublish&&module&&<Publishing module={module} sandbox={isStorageSandbox} onClose={()=>setShowPublish(false)} onPublished={(value,auditPending)=>{setPublished(value);setNotice((staging?'Published to private staging storage. Production is unchanged.':isStorageSandbox?'Module published in the local storage sandbox. Public content is unchanged.':'Module published to Cloudflare content storage.')+(auditPending?' Publication completed, but audit bookkeeping needs reconciliation before publishing again.':''));}}/>}
     {form&&<CreateDialog key={form.title} spec={form} onClose={()=>setForm(null)}/>}
     {showAI&&owner&&(access.mode==='authenticated'?<ProviderAISettings providerId={providerId} providerName={providers.find(provider=>provider.id===providerId)?.name||'Provider'} courses={courses} onSaved={()=>setAIRevision(value=>value+1)} onClose={()=>setShowAI(false)}/>:<AISettings status={ai} onChange={setAI} onClose={()=>setShowAI(false)}/>)}
   </div>;

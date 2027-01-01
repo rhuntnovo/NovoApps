@@ -2,8 +2,28 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 
-const output = resolve('dist');
-const template = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
+const output = resolve(process.env.VITE_LEARNING_API?'.wrangler/staging':'dist');
+let template = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
+if(process.env.VITE_LEARNING_API){
+ const {cp}=await import('node:fs/promises');
+ for(const file of ['_headers','robots.txt','icons'])await cp(join('public',file),join(output,file),{recursive:true});
+ const web=JSON.parse(await readFile('public/manifest.webmanifest','utf8'));
+ web.name=web.short_name='Novo Apps Test';
+ await writeFile(join(output,'manifest.webmanifest'),JSON.stringify(web));
+ template=template.replace('event.respondWith(respond(event.request, event));',`
+ if(new URL(event.request.url).pathname.startsWith('/delivery/')){
+  event.respondWith((async()=>{
+   const index=await caches.open('learner-index');
+   for(const key of await index.keys()){
+    const grant=await (await index.match(key))?.json();
+    if(!grant||grant.until<=Date.now())continue;
+    const saved=await (await caches.open(grant.cache)).match(event.request);
+    if(saved)return cachedResponse(event.request,saved);
+   }
+   return new Response('Access required',{status:403});
+  })());
+ }else event.respondWith(respond(event.request,event));`);
+}
 const files = (await readdir(output, { recursive: true, withFileTypes: true }))
   .filter(entry => entry.isFile())
   .map(entry => relative(output, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))

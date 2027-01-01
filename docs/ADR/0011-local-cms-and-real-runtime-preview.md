@@ -36,7 +36,7 @@ Actual learner rendering and media can be tested without UI duplication or frame
 Page aggregate revisions keep initial concurrency handling simple. More granular block,
 translation, approval, and publication tables can follow real authoring requirements.
 
-D1 for nvi-control/nvi-content is accepted by ADR 0004. Better Auth and workspace SQLite
+D1 for shared `access-control`/`course-content` is accepted by ADR 0004. Better Auth and workspace SQLite
 Durable Objects keep their proposed/preferred status until their implementation is validated.
 Sensitive-data encryption requirements in AGENTS.md and docs/04 are not weakened by the
 target document's conditional encryption wording; recovery/policy must be settled before

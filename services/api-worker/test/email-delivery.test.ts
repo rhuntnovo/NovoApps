@@ -2,7 +2,7 @@ import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile,readdir} from 'node:fs/promises';
-import {app} from '../src/index';
+import worker,{app,routeRequest} from '../src/index';
 const source=JSON.parse(await readFile(new URL('../../../newvines-learning/public/courses/nvi-fgmm-m01.en-global.json',import.meta.url),'utf8'));
 function binding(){
  const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
@@ -46,6 +46,36 @@ const base='/api/v1/email-admin';
 const config=(overrides:any={})=>({revision:0,provider:'mailgun',enabled:true,fromEmail:'auth@sandbox.example',fromName:'NovoApps',replyTo:'support@example.test',mailgunDomain:'sandbox.example',mailgunRegion:'us',cloudflareAccountId:'',dailyLimit:100,mailgunKey,...overrides});
 async function settings(c:any,owner:string,overrides:any={}){return c.data(await c.request(base+'/settings','POST',config(overrides),owner),200);}
 const stored=(c:any)=>c.control.sqlite.prepare('SELECT * FROM platform_email_outbox ORDER BY created_at DESC,id DESC LIMIT 1').get() as any;
+
+test('hosted verification dispatches after the request and cron drains queued mail without replaying accepted messages',async()=>{
+ const c=await context();let stub:ReturnType<typeof mock.method>|undefined;try{
+  const owner=await c.setup();await settings(c,owner);
+  const env={...c.env,HOSTED_CMS:'true',LOCAL_AUTHORING:'false',CMS_STORAGE:'r2',ACCOUNT_EMAIL_MODE:'external',
+   AUTH_ORIGIN:'https://api.novoapps.org',CMS_ORIGIN:'https://cms.novoapps.org',PLATFORM_ORIGIN:'https://app.novoapps.org',PREVIEW_ORIGIN:'https://cms.novoapps.org',DRAFT_MEDIA:{},PUBLISHED_CONTENT:{}} as any;
+  const pending:Promise<unknown>[]=[],ctx={waitUntil:(work:Promise<unknown>)=>pending.push(work)} as any;
+  let calls=0;
+  stub=mock.method(globalThis,'fetch',async(_url:any,init:any)=>{calls++;assert.equal(new URL(init.body.get('text').match(/https:\/\/[^\s]+/)[0]).origin,env.PLATFORM_ORIGIN);return Response.json({id:'hosted-test@example.test'});});
+  const request=()=>new Request(env.AUTH_ORIGIN+'/platform/v1/account/send-verification',{method:'POST',headers:{Origin:env.PLATFORM_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.8'},body:JSON.stringify({email:'owner@example.test'})});
+  assert.equal((await routeRequest(request(),env,ctx)).status,200);
+  await Promise.all(pending.splice(0));
+  assert.equal(calls,1,'Hosted request must dispatch the queued verification');
+  assert.equal(stored(c).status,'accepted');assert.equal(stored(c).payload,null);
+  // A direct app.fetch without execution context leaves a second disposable message
+  // queued, allowing the scheduled entrypoint to be exercised independently.
+  c.control.sqlite.prepare('UPDATE platform_email_outbox SET created_at=created_at-60000').run();
+  const cronRequest=request();const cronUrl=new URL(cronRequest.url);cronUrl.pathname='/api/v1/account/send-verification';
+  assert.equal((await app.fetch(new Request(cronUrl,cronRequest),env)).status,200);
+  assert.equal(stored(c).status,'queued');
+  for(const invalid of [{ACCOUNT_EMAIL_MODE:'disabled'},{AUTH_REQUIRED:'false'},{LOCAL_AUTHORING:'true'},{AUTH_ORIGIN:'https://wrong.example.test'}]){
+   worker.scheduled({} as any,{...env,...invalid},ctx);await Promise.all(pending.splice(0));
+   assert.equal(calls,1,'Invalid hosted configuration must not submit queued mail');
+   assert.equal(stored(c).status,'queued');
+  }
+  worker.scheduled({} as any,env,ctx);await Promise.all(pending.splice(0));
+  assert.equal(calls,2);assert.equal(stored(c).status,'accepted');
+  worker.scheduled({} as any,env,ctx);await Promise.all(pending.splice(0));assert.equal(calls,2);
+ }finally{stub?.mock.restore();c.close();}
+});
 
 test('platform email settings are Super Admin-only, encrypted, write-only and revisioned; disabled providers remain previews',async()=>{
  const c=await context();try{

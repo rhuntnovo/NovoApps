@@ -1,2 +1,6 @@
 /*
   X-Robots-Tag: noindex, nofollow, nosnippet, noimageindex
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'

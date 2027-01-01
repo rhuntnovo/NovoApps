@@ -87,4 +87,15 @@ class CloudPreparationTest(unittest.TestCase):
     self.assertEqual(restored.execute('SELECT count(*) FROM platform_email_outbox').fetchone()[0],0)
     self.assertEqual(cloud.fingerprint(source,tables,omit_ephemeral=True),cloud.fingerprint(restored,tables))
 
+ def test_control_request_limits_preserve_only_hashed_keys(self):
+  with closing(sqlite3.connect(':memory:')) as source:
+   source.row_factory=sqlite3.Row
+   source.executescript('CREATE TABLE platform_request_limits(scope TEXT,key_hash TEXT,window_start INTEGER,count INTEGER,PRIMARY KEY(scope,key_hash,window_start));')
+   source.execute('INSERT INTO platform_request_limits VALUES(?,?,?,?)',('account:/register','a1b2c3'*10,1762500000000,4))
+   sql=cloud.sql_export(source,('platform_request_limits',))
+   self.assertNotIn('198.51.100.',sql);self.assertNotIn('person@example.test',sql)
+   with closing(sqlite3.connect(':memory:')) as restored:
+    restored.row_factory=sqlite3.Row;restored.executescript(sql)
+    self.assertEqual(cloud.fingerprint(source,('platform_request_limits',)),cloud.fingerprint(restored,('platform_request_limits',)))
+
 if __name__=='__main__':unittest.main()

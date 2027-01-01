@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "novoapps-cms",
+  "compatibility_date": "2026-10-20",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "cms.novoapps.org",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

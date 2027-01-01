@@ -1,7 +1,14 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "novoapps-newvines",
+  "name": "novoapps-courses",
+  "workers_dev": false,
   "compatibility_date": "2026-10-14",
+  "routes": [
+    {
+      "pattern": "courses.novoapps.org",
+      "custom_domain": true
+    }
+  ],
 
   "assets": {
     "directory": "./dist",

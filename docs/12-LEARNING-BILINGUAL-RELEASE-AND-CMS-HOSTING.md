@@ -1,14 +1,18 @@
 
 # Learning v0.8.4 bilingual release and CMS hosting readiness
 
+Current hosting status: see ADR 0019 and docs/16/20. CMS/API/account are now hosted;
+the local-only statements in this original release record are historical.
+
 Date: 2026-10-23. The user authorized publishing the viewer with English and Spanish
 and explicitly approved the final Spanish page 18. It was already marked reviewed
 by the time publication ran. No curriculum text was rewritten.
 
 ## Published viewer
 
-Worker: novoapps-newvines
-URL: https://novoapps-newvines.rhuntnovo.workers.dev
+Original v0.8.4 release Worker: novoapps-newvines
+Original URL: https://novoapps-newvines.rhuntnovo.workers.dev
+Current domain/Worker: https://courses.novoapps.org / novoapps-courses
 App version: 0.8.4
 Worker version: 55de6a5b-982d-405d-8f82-96d6228b571a
 Offline release: e4bbc8d1aadee94e6d9c
@@ -79,7 +83,8 @@ was provisioned/deployed in this release. Current API rejects non-loopback hosts
 requires LOCAL_AUTHORING. This must not be removed as a substitute for authentication.
 
 Root AGENTS.md requires validated identity/provider permissions before hosted authoring.
-ADR 0004 accepts separate nvi-control and nvi-content D1 databases; ADR 0003 proposes
+ADR 0004 accepts separate shared `access-control` and `course-content` D1 databases;
+existing local/staging resources retain their `nvi-` names. ADR 0003 proposes
 Better Auth pending validation. A public course viewer needs neither a live CMS nor
 a D1 connection for delivery.
 
@@ -88,7 +93,7 @@ Before a hosted reviewer/editor pilot:
   permissions; check them on every API operation and preview/content access.
 - Attribute changes/reviews/publications to authenticated users and preserve concurrency,
   revision history and source-version review checks.
-- Provision private nvi-control/nvi-content D1 bindings, apply migrations and verify a
+- Provision private `access-control`/`course-content` D1 bindings, apply migrations and verify a
   controlled backup/import of local authoring data without replacing local drafts.
 - Store draft/original media privately; expose only explicitly approved publications.
   Replace local filesystem/Wrangler subprocess publishing with server-side R2 bindings.

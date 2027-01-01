@@ -1,0 +1,60 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "novoapps-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-20",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "api.novoapps.org",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "HOSTED_CMS": "true",
+    "LOCAL_AUTHORING": "false",
+    "AUTH_REQUIRED": "true",
+    "CMS_STORAGE": "r2",
+    "ACCOUNT_EMAIL_MODE": "external",
+    "AUTH_ORIGIN": "https://api.novoapps.org",
+    "CMS_ORIGIN": "https://cms.novoapps.org",
+    "PLATFORM_ORIGIN": "https://app.novoapps.org",
+    "PREVIEW_ORIGIN": "https://cms.novoapps.org",
+    "CMS_DATASET_LABEL": "Production",
+    "PUBLIC_CONTENT_BUCKET": "novoapps-content",
+    "PUBLIC_CONTENT_BASE_URL": "https://pub-99c5b6d16ed64e6283483cda548e55f5.r2.dev",
+    "AI_CREDENTIAL_KEY_ID": "production-v1"
+  },
+  "d1_databases": [
+    {
+      "binding": "CONTENT_DB",
+      "database_name": "course-content",
+      "database_id": "d45b595f-a893-4ee1-ae41-6257f906b036",
+      "migrations_dir": "../../database/content/migrations"
+    },
+    {
+      "binding": "CONTROL_DB",
+      "database_name": "access-control",
+      "database_id": "95b23278-252a-4591-a089-12ea62fa5228",
+      "migrations_dir": "../../database/control/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "DRAFT_MEDIA",
+      "bucket_name": "novoapps-drafts"
+    },
+    {
+      "binding": "PUBLISHED_CONTENT",
+      "bucket_name": "novoapps-content"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-import {sqliteTable,text,integer,index} from 'drizzle-orm/sqlite-core';
+import {sqliteTable,text,integer,index,primaryKey} from 'drizzle-orm/sqlite-core';
 // Better Auth owns these four tables. Provider/course permissions remain application data.
 export const user=sqliteTable('auth_user',{
  id:text('id').primaryKey(),name:text('name').notNull(),email:text('email').notNull().unique(),
@@ -20,3 +20,6 @@ export const verification=sqliteTable('auth_verification',{
  id:text('id').primaryKey(),identifier:text('identifier').notNull(),value:text('value').notNull(),
  expiresAt:integer('expires_at',{mode:'timestamp_ms'}).notNull(),createdAt:integer('created_at',{mode:'timestamp_ms'}).notNull(),updatedAt:integer('updated_at',{mode:'timestamp_ms'}).notNull()
 },t=>[index('auth_verification_identifier').on(t.identifier)]);
+export const requestLimits=sqliteTable('platform_request_limits',{
+ scope:text('scope').notNull(),keyHash:text('key_hash').notNull(),windowStart:integer('window_start').notNull(),count:integer('count').notNull()
+},t=>[primaryKey({columns:[t.scope,t.keyHash,t.windowStart]}),index('platform_request_limits_window').on(t.windowStart)]);

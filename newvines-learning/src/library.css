@@ -1,0 +1,9 @@
+﻿.learner-library{max-width:42rem;margin:auto;padding:clamp(1rem,5vw,3rem);font:1rem/1.55 system-ui;color:#204737;overflow:auto;max-height:100dvh}
+.learner-library strong{font-size:.8rem;letter-spacing:.06em;background:#ffedbc;color:#714000;padding:.4rem .8rem;border-radius:.5rem}
+.learner-library h1{font-size:clamp(1.6rem,5vw,2.1rem);line-height:1.2;margin:1.5rem 0 1rem}
+.learner-library section{background:#fff;border:1px solid #ceddd4;border-radius:1rem;padding:1.1rem;margin:1rem 0}
+.learner-library :is(h2,h3){margin:0 0 .6rem;font-size:1.1rem}
+.learner-library a{color:#185c44;text-decoration:underline;text-underline-offset:3px}
+.learner-library button{font:inherit;font-weight:600;background:#22523c;color:white;padding:.7rem 1rem;border:0;border-radius:.6rem;margin:.25rem .5rem .25rem 0;min-height:44px}
+.learner-library button:disabled{opacity:.65}
+.learner-library p{font-size:.92rem}

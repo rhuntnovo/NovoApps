@@ -241,7 +241,7 @@ This becomes an important architecture milestone.
 After local editing works:
 
 ```text
-nvi-content D1
+course-content D1
 ```
 
 Add:
@@ -268,7 +268,7 @@ After CMS fundamentals work, integrate:
 ```text
 apps/platform-web
 Better Auth
-nvi-control D1
+access-control D1
 ```
 
 Then add CMS authentication and permissions.

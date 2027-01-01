@@ -3,7 +3,7 @@ import { CourseViewer } from './components/CourseViewer';
 import { parseCatalog, chooseEdition, editionFromUrl, rememberEdition, resolveDeliveryCourse, type Edition } from './catalog';
 import type { Course } from './types';
 
-export function App(){
+export function App({library}:{library?:Edition[]}={}){
   const [editions,setEditions]=useState<Edition[]>([]),[selected,setSelected]=useState('');
   const [loaded,setLoaded]=useState<{entry:Edition;course:Course}|null>(null);
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
@@ -11,7 +11,7 @@ export function App(){
   useEffect(()=>{if(loaded)document.documentElement.lang=loaded.course.language+(loaded.course.country.toLowerCase()==='global'?'':'-'+loaded.course.country.toUpperCase());},[loaded]);
   useEffect(()=>{
     const abort=new AbortController();
-    void fetch('/courses/catalog.json',{signal:abort.signal}).then(async response=>{
+    void (library?Promise.resolve(Response.json({schema_version:1,editions:library})):fetch('/courses/catalog.json',{signal:abort.signal})).then(async response=>{
       if(!response.ok)throw Error('Course library is unavailable.');
       const entries=parseCatalog(await response.json());
       let saved:string|null=null;try{saved=localStorage.getItem('novoapps.learning.edition');}catch{}

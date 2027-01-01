@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
-import { app } from '../src/index';
+import worker,{app,routeRequest} from '../src/index';
 
 const source = JSON.parse(await readFile(new URL('../../../newvines-learning/public/courses/nvi-fgmm-m01.en-global.json', import.meta.url), 'utf8'));
 const directory = new URL('../../../database/content/migrations/', import.meta.url);
@@ -51,6 +51,37 @@ test('an imported module exports exactly the same JSON values and existing IDs',
     assert.equal(context.draft.pages.length,20);
     assert.match(context.moduleId,/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
     assert.equal(response.headers.get('Cache-Control'),'no-store');
+  }finally{context.sqlite.close();}
+});
+test('the CMS API gateway maps /cms paths to the existing API and rejects unknown namespaces',async()=>{
+  const context=await setup();
+  try{
+    const response=await routeRequest(new Request('http://127.0.0.1:8787/cms/health'),context.env as any,{} as any);
+    assert.equal(response.status,200);assert.equal((await response.json() as any).status,'ok');
+    const providers=await worker.fetch(new Request('http://127.0.0.1:8787/cms/v1/cms/providers'),context.env as any,{} as any);
+    assert.equal(providers.status,404);
+    const mappedProviders=await routeRequest(new Request('http://127.0.0.1:8787/cms/v1/cms/providers'),context.env as any,{} as any);
+    assert.equal(mappedProviders.status,200);assert.deepEqual((await mappedProviders.json() as any[]).map(provider=>provider.slug),['new-vines']);
+    const localHealth=await worker.fetch(new Request('http://127.0.0.1:8787/health'),context.env as any,{} as any);
+    assert.equal(localHealth.status,200);
+    const unknown=await worker.fetch(new Request('http://127.0.0.1:8787/platform/v1/health'),context.env as any,{} as any);
+    assert.equal(unknown.status,404);
+  }finally{context.sqlite.close();}
+});
+test('hosted CMS mode requires production bindings and exact origins while serving only approved API origins',async()=>{
+  const context=await setup();
+  try{
+    const env={...context.env,HOSTED_CMS:'true',LOCAL_AUTHORING:'false',AUTH_REQUIRED:'true',CMS_STORAGE:'r2',ACCOUNT_EMAIL_MODE:'external',
+      AUTH_ORIGIN:'https://api.novoapps.org',CMS_ORIGIN:'https://cms.novoapps.org',PLATFORM_ORIGIN:'https://app.novoapps.org',PREVIEW_ORIGIN:'https://cms.novoapps.org',
+      CONTROL_DB:context.env.CONTENT_DB,BETTER_AUTH_SECRET:'hosted-test-secret-long-enough-for-auth',AI_CREDENTIAL_KEY_ID:'test-v1',AI_CREDENTIAL_MASTER_KEY:'11'.repeat(32),DRAFT_MEDIA:{},PUBLISHED_CONTENT:{}};
+    const request=(url:string,origin?:string,overrides:Record<string,unknown>={})=>routeRequest(new Request(url,{headers:origin?{Origin:origin}:undefined}),{...env,...overrides} as any,{} as any);
+    const accepted=await request('https://api.novoapps.org/cms/health','https://cms.novoapps.org');
+    assert.equal(accepted.status,200);assert.equal((await accepted.json() as any).mode,'hosted');assert.equal(accepted.headers.get('Access-Control-Allow-Origin'),'https://cms.novoapps.org');
+    assert.equal((await request('https://api.novoapps.org/cms/health','https://evil.test')).status,403);
+    assert.equal((await request('https://api.example.test/cms/health','https://cms.novoapps.org')).status,503);
+    assert.equal((await request('https://api.novoapps.org/cms/health','https://cms.novoapps.org',{PUBLISHED_CONTENT:undefined})).status,503);
+    const platformNamespace=await routeRequest(new Request('http://127.0.0.1:8787/platform/v1/account/status'),context.env as any,{} as any);
+    assert.equal(platformNamespace.status,404);assert.equal((await platformNamespace.json() as any).error,'Authentication pilot is not enabled.');
   }finally{context.sqlite.close();}
 });
 test('re-import cannot replace existing drafts or their baseline',async()=>{

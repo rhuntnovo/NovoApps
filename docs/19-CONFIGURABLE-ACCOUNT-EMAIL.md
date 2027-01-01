@@ -1,5 +1,44 @@
 # Configurable Account Email and Durable Delivery
 
+Current status (November 7, 2026): hosted account/API/CMS and real Mailgun acceptance
+are recorded below and in ADR 0019. Older local-only descriptions are historical.
+Local links target the development computer; hosted links target app.novoapps.org.
+
+## Hosted dispatch correction (2026-11-06 America/New_York)
+
+Hosted verification could reserve a message successfully but never submit it:
+`processEmailOutbox` still returned immediately unless `ACCOUNT_EMAIL_MODE` was
+`preview`. Production uses `external`, so both request-background dispatch and
+cron processing skipped the queue. A configured Mailgun key could not resolve
+this application bug.
+
+The correction permits external-mode processing only after hosted configuration
+validation. Existing lease claims, expiry/configuration checks, uncertain-send
+handling and no-replay behavior remain unchanged. A disposable regression test
+reproduced zero provider submissions before the fix; it now covers hosted request
+dispatch, cron dispatch, invalid-configuration refusal and accepted-message
+non-replay using fake credentials and stubbed provider I/O.
+
+Deploying this correction can process still-valid messages already queued by
+explicit user requests. Expired messages remain expired; do not reset historical
+unknown/sending/accepted rows to queued. No production data or provider credentials
+were read or modified during the fix. A read-only aggregate-status query was
+rejected by Cloudflare with account authorization error 7403, so the current
+production queue and actual provider delivery remain unconfirmed. This correction
+was subsequently deployed after the user renewed Cloudflare CLI login (see below).
+
+### Deployment confirmation
+
+After renewed login, the read-only aggregate query succeeded: one test and one
+verification message were queued with zero attempts. Deployed `novoapps-api`
+version `39b26f79-6cfc-4b78-8b58-aca92ab97d09` and the account verification UI
+correction in `novoapps-platform` version `f3a33d20-46ea-4c43-80a3-10829652797e`.
+Live health/status and portal checks returned 200, with Mailgun selected and
+`requiresEmailVerification: true`. Both previously queued messages subsequently
+recorded `accepted`, HTTP 200, and exactly one attempt. This confirms Mailgun
+acceptance, not recipient inbox delivery. No new email request was created,
+credentials changed, curriculum published, or database migration applied.
+
 Date: 2026-10-28. Status: local implementation. No CMS deployment, real email test,
 domain purchase, DNS change or paid-plan activation accompanies development.
 
@@ -110,8 +149,10 @@ external messages (including failed/cancelled messages and tests), not retry att
 and resets at midnight UTC. Same recipient/purpose requests are spaced by 30 seconds.
 Provider limits also apply. Public reset/verification requests use uniform generic
 responses and a timing floor even when reservation fails, so queue/configuration
-errors do not disclose which account exists. The broader local identity rate limiter
-is still not distributed hosted abuse protection.
+errors do not disclose which account exists. Account and sign-in throttles now use
+atomic control-D1 counters with HMACed client IP/email keys; raw values are not stored.
+They cover those endpoints only and do not replace Cloudflare edge abuse protection or
+limits for other APIs.
 
 ## Credentials, Backups and Extensibility
 

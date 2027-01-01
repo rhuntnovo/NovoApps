@@ -1,6 +1,7 @@
 import {v7} from 'uuid';
 import {HTTPException} from 'hono/http-exception';
 import {emailDB,readEmailSettings,sealEmailSecret,openEmailSecret,externalReady,type EmailEnvironment,type EmailSettings} from './email-storage';
+import {hostedConfigurationError,type HostedEnvironment} from './deployment';
 export type EmailMessage={to:string;purpose:'invitation'|'verification'|'password-reset'|'test';subject:string;text:string;url:string;expiresAt:number};
 type Outbox={id:string;provider:string;settings_revision:number;purpose:string;recipient_email:string;created_at:number;expires_at:number;payload:string|null;status:string;attempts:number;next_attempt_at:number};
 type Result={status:'accepted'|'retry'|'rejected'|'unknown';code:string;http?:number;reference?:string};
@@ -51,8 +52,11 @@ export async function sendProviderEmail(env:EmailEnvironment,settings:EmailSetti
  }catch{return {status:'unknown',code:'unreadable_provider_response',http:response.status};}
 }
 const working=new WeakSet<D1Database>();
-export async function processEmailOutbox(env:EmailEnvironment){
- if(env.ACCOUNT_EMAIL_MODE!=='preview'||env.AUTH_REQUIRED!=='true'||!env.CONTROL_DB||working.has(env.CONTROL_DB))return;
+export async function processEmailOutbox(env:EmailEnvironment&HostedEnvironment){
+ // Local preview mode may opt into an external provider. Hosted dispatch uses
+ // external mode and must pass the same configuration checks as queue creation.
+ const enabledMode=env.ACCOUNT_EMAIL_MODE==='preview'||env.ACCOUNT_EMAIL_MODE==='external'&&!hostedConfigurationError(env);
+ if(!enabledMode||env.AUTH_REQUIRED!=='true'||!env.CONTROL_DB||working.has(env.CONTROL_DB))return;
  working.add(env.CONTROL_DB);
  try{
   const {settings,schemaReady}=await readEmailSettings(env);if(!schemaReady)return;

@@ -31,8 +31,9 @@ function existingMedia(): Plugin {
   };
 }
 export default defineConfig({
+  base:process.env.CMS_PREVIEW_BASE||'/',
   preview:{headers:{'X-Robots-Tag':'noindex, nofollow, nosnippet, noimageindex'}},
-  plugins: [preact(), existingMedia()], publicDir: 'public',
+  plugins: [preact(), process.env.PRIVATE_PREVIEW==='true'?false:existingMedia()], publicDir: process.env.PRIVATE_PREVIEW==='true'?false:'public',
   resolve: { dedupe: ['preact'] },
   server: { headers:{'X-Robots-Tag':'noindex, nofollow, nosnippet, noimageindex'}, proxy:{'/assets/cms/':(process.env.CMS_AUTH_MODE==='true'?(process.env.CMS_API_TARGET||'http://127.0.0.1:8787'):(process.env.CMS_MEDIA_TARGET||'http://127.0.0.1:8789')),'/audio/cms/':(process.env.CMS_AUTH_MODE==='true'?(process.env.CMS_API_TARGET||'http://127.0.0.1:8787'):(process.env.CMS_MEDIA_TARGET||'http://127.0.0.1:8789'))}, host:'127.0.0.1', port:5175, strictPort:true, fs:{allow:[repository]} }
 });

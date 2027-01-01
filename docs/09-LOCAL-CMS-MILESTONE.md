@@ -92,7 +92,7 @@ The launcher never resets a database and duplicate import never replaces a draft
 
 ## Next milestone
 
-Implement central identity using Better Auth and a separate nvi-control D1 database,
+Implement central identity using Better Auth and the shared `access-control` D1 database,
 then enforce content permissions and record the authenticated editor on revisions.
 Validate session behavior, invitations, and recovery before accepting public traffic.
 Do not implement separate per-workspace identity databases.

@@ -1,4 +1,5 @@
 import {r2Mode,readPrivate} from './r2-storage';
+import {boundedJson} from './request-body';
 import {requireFeature,capabilities} from './ai';
 import {reviewerArtifacts,type ReviewedArtifact} from './ai-artifacts';
 import type {Context,Next} from 'hono';
@@ -32,6 +33,8 @@ export function reviewerPage(before:CoursePage,after:CoursePage,artifacts:Review
 export async function authorize(c:Context<{Bindings:AuthEnvironment}>,next:Next){
  if(c.env.AUTH_REQUIRED!=='true')return next();
  const who=await principal(c.env,c.req.raw.headers);if(!who)return c.json({error:'Your session ended. Sign in again; keep this tab open to preserve unsaved work.'},401);
+ if(c.env.LEARNER_ORIGIN&&!who.owner&&!who.grants.length)deny();
+ if(c.env.HOSTED_CMS==='true'&&!who.user.emailVerified)deny();
  requestActor.set(c.req.raw,who.user.id);
  const path=c.req.path.replace('/api/v1/cms',''),method=c.req.method,repo=contentRepository(c.env.CONTENT_DB);
  const courseRows=await repo.listCourses(),readable=courseRows.filter(row=>canRead(who,row));
@@ -47,7 +50,7 @@ export async function authorize(c:Context<{Bindings:AuthEnvironment}>,next:Next)
    if(path==='/media-capabilities'&&!await control(c.env).prepare('SELECT a.grant_id FROM cms_ai_grant a JOIN cms_grant g ON g.id=a.grant_id WHERE g.user_id=? AND (a.images_enabled=1 OR a.narration_enabled=1)').bind(who.user.id).first())deny();
   }else if(method==='PUT'&&/^\/pages\/[^/]+\/draft$/.test(path)&&module){
    const row=courseRows.find(row=>row.id===module!.courseId);if(!row||!canWrite(who,row))deny();
-   const input=await c.req.raw.clone().json() as any,after=pageSchema.parse(input.page);
+   const input=await boundedJson(c.req.raw,1000000),after=pageSchema.parse(input.page);
    const summary=module.pages.find(page=>page.id===pageId),before=module.course.module.pages.find(page=>page.id===summary?.canonicalId);
    const artifacts=await reviewerArtifacts(c.env,c.req.raw,who,module,pageId!,after);
    if(!before||!reviewerPage(before,after,artifacts)||input.allowStructureChanges||(input.removedBlockIds?.length))deny();
@@ -73,6 +76,8 @@ export async function authorize(c:Context<{Bindings:AuthEnvironment}>,next:Next)
 export async function draftMedia(c:Context<{Bindings:AuthEnvironment}>){
  if(c.env.AUTH_REQUIRED!=='true')throw new HTTPException(404);
  const who=await principal(c.env,c.req.raw.headers);if(!who)throw new HTTPException(401);
+ if(c.env.LEARNER_ORIGIN&&!who.owner&&!who.grants.length)deny();
+ if(c.env.HOSTED_CMS==='true'&&!who.user.emailVerified)deny();
  // Authenticate a concrete saved media reference, never a client-supplied owner path.
  const repo=contentRepository(c.env.CONTENT_DB),courses=await repo.listCourses(),modules=await repo.listModules(),path=c.req.path;
  let allowed=false,expected:{providerId:string;courseId:string;providerSlug:string}|undefined;

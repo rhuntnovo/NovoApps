@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {api} from './api';
+import {api,apiUrl} from './api';
 type Flags={translate:boolean;narration:boolean;images:boolean};
 type Settings={configured:boolean;storageReady:boolean;model:string;revision:number;projectId:string;features:Flags;dailyLimit:number;updatedAt:number|null};
 type Grant={id:string;course_id:string;locale:string;name:string;email:string;translate_enabled:number;narration_enabled:number;images_enabled:number};
@@ -17,7 +17,7 @@ export function ProviderAISettings({providerId,providerName,courses,onSaved,onCl
  async function loadHistory(){const data=await api<History>(base+'/ai-activity?'+query());setHistory(data);setPage(0);setEditing(null);}
  useEffect(()=>{dialog.current?.showModal();void action(async()=>{const [settings,grants]=await Promise.all([api<Settings>(base+'/ai-settings'),api<Grant[]>(base+'/ai-grants')]);setSettings(settings);setGrants(grants);});return()=>dialog.current?.close();},[providerId]);
  async function save(removeKey=false){if(!settings)return;await action(async()=>{const value=await api<Settings>(base+'/ai-settings','PUT',{revision:settings.revision,model:settings.model,projectId:settings.projectId,features:settings.features,dailyLimit:settings.dailyLimit,...(key.trim()?{apiKey:key.trim()}:{}),removeKey});setKey('');setSettings(value);onSaved();setNotice(removeKey?'Provider key removed. Generation is disabled.':'Provider settings saved. The stored key will not be displayed again.');});}
- async function download(){await action(async()=>{const response=await fetch('/api/v1/cms'+base+'/ai-activity?'+query()+'&format=csv');if(response.status===401)window.dispatchEvent(new Event('novoapps-session-ended'));if(!response.ok){const data=await response.json();throw Error(data.error||'CSV export failed.');}const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download='ai-activity-'+from+'-'+to+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});}
+ async function download(){await action(async()=>{const response=await fetch(apiUrl('/v1/cms'+base+'/ai-activity?'+query()+'&format=csv'),{credentials:'include'});if(response.status===401)window.dispatchEvent(new Event('novoapps-session-ended'));if(!response.ok){const data=await response.json();throw Error(data.error||'CSV export failed.');}const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');link.href=url;link.download='ai-activity-'+from+'-'+to+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});}
  const slice=history?.rows.slice(page*25,(page+1)*25)||[];
  return <dialog ref={dialog} className="studio-dialog ai-dialog" onCancel={event=>{event.preventDefault();if(!busy)onClose();}}>
   <div className="ai-heading"><div><span className="eyebrow">Super Admin · {providerName}</span><h2>AI Settings & Activity</h2></div><button disabled={busy} onClick={onClose}>Close</button></div>

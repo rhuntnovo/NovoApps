@@ -3,7 +3,8 @@
     {
       "allowed": {
         "origins": [
-          "https://novoapps-newvines.rhuntnovo.workers.dev",
+          "https://courses.novoapps.org",
+          "https://cms.novoapps.org",
           "http://127.0.0.1:5173",
           "http://localhost:5173",
           "http://127.0.0.1:4173",
