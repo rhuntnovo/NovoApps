@@ -50,10 +50,10 @@ or use the legacy mode as a hosted configuration.
 - `apps/cms-preview`: existing Preact renderer; draft content arrives from the trusted CMS parent.
 - `services/api-worker/src/auth.ts`: Better Auth 1.7.12, cookie sessions and invitation APIs.
 - `services/api-worker/src/authorization.ts`: independent CMS authorization and private media reads.
-- `database/control`: separate local `nvi-control-local` D1 schema and reviewed SQL migration.
+- `database/control`: separate local `access-control-local` D1 schema and reviewed SQL migration.
   Better Auth owns user/session/account/verification tables. Application tables own the
   setup claim, platform administrator, invitations, grants and audit records.
-- `database/content`: existing `nvi-content-local`; migration 0004 adds nullable `created_by`
+- `database/content`: existing `course-content-local`; migration 0004 adds nullable `created_by`
   to page revisions. Existing history remains unassigned rather than inventing an author.
 
 New application identities are UUIDv7. Course grants reference a provider UUID, primary

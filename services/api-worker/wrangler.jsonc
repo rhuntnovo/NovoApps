@@ -11,7 +11,7 @@
       "d1_databases": [
         {
           "binding": "CONTENT_DB",
-          "database_name": "nvi-content-local",
+          "database_name": "course-content-local",
           "database_id": "00000000-0000-0000-0000-000000000001",
           "migrations_dir": "../../database/content/migrations"
         }
@@ -30,13 +30,13 @@
       "d1_databases": [
         {
           "binding": "CONTENT_DB",
-          "database_name": "nvi-content-local",
+          "database_name": "course-content-local",
           "database_id": "00000000-0000-0000-0000-000000000001",
           "migrations_dir": "../../database/content/migrations"
         },
         {
           "binding": "CONTROL_DB",
-          "database_name": "nvi-control-local",
+          "database_name": "access-control-local",
           "database_id": "00000000-0000-0000-0000-000000000002",
           "migrations_dir": "../../database/control/migrations"
         }
@@ -59,13 +59,13 @@
       "d1_databases": [
         {
           "binding": "CONTENT_DB",
-          "database_name": "nvi-content-local",
+          "database_name": "course-content-local",
           "database_id": "00000000-0000-0000-0000-000000000001",
           "migrations_dir": "../../database/content/migrations"
         },
         {
           "binding": "CONTROL_DB",
-          "database_name": "nvi-control-local",
+          "database_name": "access-control-local",
           "database_id": "00000000-0000-0000-0000-000000000002",
           "migrations_dir": "../../database/control/migrations"
         }

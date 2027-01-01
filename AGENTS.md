@@ -27,7 +27,7 @@ which is private and seeded/verified from the original staging snapshot.
 Import tooling refuses remote production draft
 writes; explicit read-only verification is allowed. Do not seed/restore staging into
 production or move existing media implicitly. Local emulation retains existing
-names/state. See ADR 0019/docs/16/20 for deployment records and remaining
+database IDs and state. See ADR 0019/docs/16/20 for deployment records and remaining
 backup/recovery, monitoring and browser/device validation.
 
 Read this file first before changing the repository. Then read the
@@ -105,7 +105,7 @@ docs/ARCHITECTURE.md, docs/APPLICATION_BOUNDARIES.md, docs/CONTENT_PROVIDER_MODE
 the relevant docs/ADR/ files, docs/09-LOCAL-CMS-MILESTONE.md, and
 docs/10-PROVIDERS-AUTHORING-TRANSLATION.md for implemented milestones.
 D1 for central access control and course content is accepted (ADR 0004); current
-production names are `access-control` and `course-content`. Local emulator names remain unchanged.
+production names are `access-control` and `course-content`. Local D1 uses `access-control-local` and `course-content-local` with the original database IDs.
 Staging uses `access-control-staging` and `course-content-staging`. Better Auth and SQLite-backed
 Durable Objects per workspace remain preferred proposals pending validation.
 D1 and SQLite-backed Durable Objects are distinct Cloudflare services.

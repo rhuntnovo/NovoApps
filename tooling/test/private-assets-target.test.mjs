@@ -11,7 +11,16 @@ test('remote imports cannot overwrite production while verification and local em
  assert.throws(()=>privateAssetsTarget(config('novoapps-content'),{remote:true}),/Unapproved/);
  assert.throws(()=>privateAssetsTarget({r2_buckets:[]},{remote:true}),/exactly one/);
 });
-test('staging config is isolated and production/local emulator names are preserved',async()=>{
+test('local D1 names retain the original emulator IDs and bindings',async()=>{
+ const {env}=JSON.parse(await readFile(new URL('../../services/api-worker/wrangler.jsonc',import.meta.url)));
+ const content=['CONTENT_DB','course-content-local','00000000-0000-0000-0000-000000000001'];
+ const control=['CONTROL_DB','access-control-local','00000000-0000-0000-0000-000000000002'];
+ for(const mode of ['local','auth','storage']){
+  const databases=env[mode].d1_databases.map(db=>[db.binding,db.database_name,db.database_id]);
+  assert.deepEqual(databases.sort(),mode==='local'?[content]:[content,control],mode);
+ }
+});
+test('staging draft media is isolated from production and local emulation',async()=>{
  const config=JSON.parse(await readFile(new URL('../../services/api-worker/wrangler.jsonc',import.meta.url)));
  const production=JSON.parse(await readFile(new URL('../../services/api-worker/wrangler.production.jsonc',import.meta.url)));
  assert.equal(privateAssetsTarget(config.env.staging,{remote:true}),'novoapps-drafts-staging');
