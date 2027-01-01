@@ -12,7 +12,7 @@ function mediaBlock(block:CoursePage['blocks'][number],base:unknown){return bloc
 type Mode = 'self-paced' | 'guided';
 type Audience = 'individual' | 'group';
 
-export function LessonPlayer({ course, page, mode, audience, onAudience, index, total, presenting, onPresent, onMode, onNavigate, resume, brandName = 'NovoApps Learning', releaseNotice, appVersion, courseControls, beforeUpdate, onPrepareUpdate, logo }: {
+export function LessonPlayer({ course, page, mode, audience, onAudience, index, total, presenting, onPresent, onMode, onNavigate, resume, brandName = 'NovoApps Learning', releaseNotice, appVersion, courseControls, beforeUpdate, onPrepareUpdate, onPosition, logo }: {
   course: Course; page: CoursePage; mode: Mode; index: number; total: number; presenting: boolean;
   audience: Audience; onAudience: () => void;
   onPresent: () => void; onMode: () => void; onNavigate: (delta: number) => void;
@@ -20,6 +20,7 @@ export function LessonPlayer({ course, page, mode, audience, onAudience, index, 
   brandName?: string; appVersion?:string; courseControls?:ComponentChildren; releaseNotice?: ComponentChildren; logo?: {src:string;alt:string};
   beforeUpdate?: (prepare: () => void) => (() => void);
   onPrepareUpdate?: (state: LessonState) => void;
+  onPosition?: (position:Pick<LessonState,'pageId'|'blockId'|'mode'|'showAll'>) => void;
 }) {
   const t = labels(course.language);
   const blocks = revealBlocks(page).map(block=>mediaBlock(block,course.asset_base_url));
@@ -56,11 +57,15 @@ export function LessonPlayer({ course, page, mode, audience, onAudience, index, 
     onComplete: () => setRevealed(blocks.length),
   });
 
+  const blockId=blocks[Math.min(revealed,blocks.length)-1]?.id || null;
+  useLayoutEffect(()=>{
+    if(audience==='individual'&&!presenting)onPosition?.({pageId:page.id,blockId,mode,showAll});
+  },[page.id,blockId,mode,showAll,audience,presenting,onPosition]);
   const prepareUpdate = useRef<() => void>(() => {});
   prepareUpdate.current = () => {
     onPrepareUpdate?.({
       schema: 1, pageId: page.id, mode, audience, presenting,
-      blockId: blocks[Math.min(revealed, blocks.length) - 1]?.id || null,
+      blockId,
       showAll, showPrompt, reflected, voiceOverride
     });
     narration.stop();

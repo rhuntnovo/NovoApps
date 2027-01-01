@@ -76,7 +76,7 @@ export function ProfilePicker({es,active,select}:{es:boolean;active:Profile|null
   <dialog class="profile-dialog" ref={dialog} aria-labelledby="profiles-title" onCancel={e=>{if(busy)e.preventDefault();}}>
    <h2 id="profiles-title">{title}</h2>
    <p>{es?'Usa un apodo. Cualquiera que use este navegador puede ver, cambiar o borrar los perfiles. Se pierden al borrar los datos del sitio.':'Use a nickname. Anyone using this browser can see, change or delete profiles. Clearing site data removes them.'}</p>
-   <p>{es?'Cada inicio comienza como invitado. El progreso aún no se guarda.':'Each launch starts as Guest. Progress is not saved yet.'}</p>
+   <p>{es?'Cada inicio comienza como invitado. Elige tu perfil para guardar tu progreso individual en este navegador.':'Each launch starts as Guest. Choose your profile to save individual progress in this browser.'}</p>
    <fieldset disabled={busy}>
     {!edit&&!remove&&<>
      <button type="button" aria-pressed={!active} onClick={()=>choose(null)}>{es?'Continuar como invitado':'Continue as Guest'}</button>
@@ -87,7 +87,7 @@ export function ProfilePicker({es,active,select}:{es:boolean;active:Profile|null
      </div>)}
     </>}
     <form onSubmit={e=>{e.preventDefault();void save();}}>
-     {remove?<p>{es?'¿Borrar permanentemente este perfil local?':'Permanently delete this local profile?'} <strong>{remove.name}</strong></p>:
+     {remove?<p>{es?'¿Borrar este perfil y todo su progreso local?':'Delete this profile and all its local progress?'} <strong>{remove.name}</strong></p>:
       <label>{label}<input required value={name} autoComplete="off" onInput={e=>setName(e.currentTarget.value)}/></label>}
      {error&&<p role="alert">{error}</p>}
      <button class="profile-action" type="submit">{remove?(es?'Confirmar borrado':'Confirm deletion'):edit?(es?'Guardar':'Save'):(es?'Crear y usar perfil':'Create and use profile')}</button>

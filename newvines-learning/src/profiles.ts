@@ -23,16 +23,24 @@ export function changeProfiles(list:Profile[],change:Change){
  return [...list,{id:learnerId(),name}];
 }
 
+export function openLearning(){
+ const open=indexedDB.open('novoapps-learning',2);
+ open.onupgradeneeded=event=>{
+  if(event.oldVersion<1)open.result.createObjectStore('profiles',{keyPath:'id'});
+  if(event.oldVersion<2)open.result.createObjectStore('progress',{keyPath:['profile','scope']});
+ };
+ return open;
+}
+
 // Read and change the roster in one transaction so concurrent tabs cannot overwrite each other.
 export function profiles(change?:Change):Promise<Profile[]>{
  return new Promise((resolve,reject)=>{
-  const open=indexedDB.open('novoapps-learning',1);
-  open.onupgradeneeded=()=>open.result.createObjectStore('profiles',{keyPath:'id'});
+  const open=openLearning();
   open.onerror=()=>reject(open.error);
   open.onsuccess=()=>{
    const db=open.result;
    try{
-    const tx=db.transaction('profiles',change?'readwrite':'readonly');
+    const tx=db.transaction(change?.kind==='remove'?['profiles','progress']:['profiles'],change?'readwrite':'readonly');
     const store=tx.objectStore('profiles');
     const read=store.getAll();
     let result:Profile[];
@@ -42,7 +50,10 @@ export function profiles(change?:Change):Promise<Profile[]>{
      try{
       const list:Profile[]=read.result;
       result=change?changeProfiles(list,change):list;
-      if(change?.kind==='remove')store.delete(change.id);
+      if(change?.kind==='remove'){
+       store.delete(change.id);
+       tx.objectStore('progress').delete(IDBKeyRange.bound([change.id],[change.id,[]]));
+      }
       if(change?.kind==='add')store.add(result[result.length-1]);
       if(change?.kind==='rename')store.put(result.find(p=>p.id===change.id)!);
      }catch(error){reject(error);tx.abort();}

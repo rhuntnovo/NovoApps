@@ -2,6 +2,14 @@
 .edition-picker{display:inline-flex;align-items:center;margin:0}
 .profile-toggle{display:inline-flex;align-items:center;gap:4px;max-width:125px;min-height:36px;padding:5px 8px;background:#e6eee7;color:#28472f;border:1px solid #a8bba8;border-radius:8px;font:600 .82rem system-ui}
 .profile-toggle svg{flex:none}
+.study-complete,.study-status{font:600 .8rem/1.25 system-ui;white-space:normal}
+.study-complete{min-height:40px;border:1px solid #52755a;border-radius:8px;padding:5px 9px;background:white;color:#28472f}
+.study-complete[aria-pressed=true]{background:#28472f;color:white}
+.study-status[role=alert]{color:#92271e}
+@media(max-width:640px){
+ .lesson-coursebar:has(.profile-toggle){grid-template-columns:minmax(0,1fr)}
+ .lesson-coursebar .course-release:has(.profile-toggle){max-width:100%;justify-content:flex-start}
+}
 .profile-toggle span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .profile-dialog{box-sizing:border-box;width:min(94vw,28rem);max-height:90vh;overflow:auto;white-space:normal;overflow-wrap:anywhere;text-align:left;font:normal 1rem/1.4 system-ui;color:#20362a;background:white;border:0;border-radius:16px;padding:1rem}
 .profile-dialog::backdrop{background:#10261c99}

@@ -47,7 +47,8 @@ export function App({library}:{library?:Edition[]}={}){
   const selector=<label class="edition-picker"><span class="edition-label">Language / Idioma</span><select aria-label="Language / Idioma" value={selected} disabled={loading}
     onChange={event=>setSelected(event.currentTarget.value)}>{editions.map(entry=><option key={entry.id} value={entry.id}>{entry.label}</option>)}</select></label>;
   return <>{error&&<p class="edition-error" role="alert">{error}</p>}{loading&&<p class="edition-loading" role="status">{spanish?'Cargando…':'Loading…'}</p>}
-    <CourseViewer key={loaded.entry.id} course={loaded.course} courseControls={<>{selector}
+    <CourseViewer key={JSON.stringify([loaded.entry.id,profile?.id])} course={loaded.course}
+      learner={profile?{id:profile.id,edition:loaded.entry}:undefined} courseControls={<>{selector}
       {!import.meta.env.VITE_LEARNING_API&&!library&&<ProfilePicker es={spanish} active={profile} select={setProfile}/>}
       {endpoint&&<UsageSettings endpoint={endpoint} es={spanish}/>}</>}
       initialMode={new URLSearchParams(location.search).get('mode')==='guided'||new URLSearchParams(location.search).get('course')==='guided-demo'?'guided':'self-paced'}/></>;
