@@ -12,9 +12,9 @@
     "dev:storage": "wrangler dev --env storage --local --ip 127.0.0.1 --port 8787 --persist-to .wrangler/state/storage-sandbox"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "1.7.12",
+    "@better-auth/drizzle-adapter": "1.7.32",
     "@novoapps/content-model": "0.1.0",
-    "better-auth": "1.7.12",
+    "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.13",
     "uuid": "14.0.3",
