@@ -24,11 +24,35 @@ credential uniqueness and a practice record keyed by the server session user.
 Apply migrations only through the local script. Tests use fresh D1 state under
 .wrangler/tests and virtual authenticators. Stop any manual pilot before testing.
 
-## Manual Windows Hello check
+## Phase 2 manual check
+
+Apply the local migration and rebuild as above. Start the inbox and dev server
+as described below. The inbox still provisions temporary local secrets and serves
+the original fixtures. New accounts never need a code. At http://localhost:8795
+choose English or Español, enter a fictional nickname and optionally select a
+country group. Choose Create Account With Passkey. Confirm the device prompt,
+check the practice record, sign out and sign back in with the new passkey.
+Try cancelling once. If connectivity drops after verification, sign in first
+before creating another account. Nicknames can repeat and cannot restore access.
+
+The Worker issues a two-minute HttpOnly enrollment cookie. The local database
+allows twelve outstanding tickets. A separate registration path permits only
+options and verification. Better Auth creates a new user after device verification
+with a generated non-deliverable @pilot.invalid address for its required email
+field. Unfinished users without credentials are eligible for cleanup after a day
+on the next enrollment. Expired tickets are cleared on the next start.
+The local pilot_counts table counts attempts, optional country groups, first
+record access and verification outcomes. Browser cancellations before verification
+do not produce a verification outcome. No analytics leave the emulator.
+
+For rollback stop the pilot and use the Phase 1 checkout with separate local
+state. Keep existing pilot records intact. No learner data is linked.
+
+## Original Windows Hello check
 
 1. Run `npm.cmd run inbox` and leave it running. It creates an exclusive ignored
    .dev.vars with random per-run values. In another terminal run `npm.cmd run dev`.
-2. Open http://localhost:8795 in a dedicated profile. Choose Alice, send a
+2. Open http://localhost:8795 in a dedicated profile. Expand Phase 1 test users. Choose Alice, send a
    local code, open .pilot-inbox/alice.txt privately and enter it within two minutes.
    Never share codes or secrets. Three failed attempts end a code's usability.
 3. Select Add Passkey. Use a test authenticator. Sign out, reload and choose

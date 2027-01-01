@@ -19,7 +19,7 @@ try{
   worker=await unstable_dev('src/worker.ts',{persistTo,ip:'127.0.0.1',port:8795,local:true,logLevel:'error',
     experimental:{disableExperimentalWarning:true}});
   browser=await chromium.launch({channel:'msedge',headless:true});
-  for(const name of ['alice','bob']){
+  for(const name of ['alice','bob','new1','new2']){
     const ctx=await browser.newContext();
     const p=await ctx.newPage();
     p.setDefaultTimeout(5500);
@@ -49,10 +49,32 @@ try{
       method:'POST',headers:{'content-type':'application/json'},
       body:JSON.stringify({email:'other@example.invalid',type:'sign-in'})
     })).status),403);
-    await p.locator('select').selectOption(name+'@example.invalid');
+    if(name.startsWith('new')){
+      const spanish=name==='new2';
+      if(spanish)await click('Español');
+      await p.locator('[name=country]').selectOption('NI');
+      await p.locator('[name=nickname]').fill('Sol');
+      await click(spanish?'Crear cuenta con llave de acceso':'Create Account With Passkey');
+      await expect(spanish?'Cuenta creada':'Account created');
+      if(spanish)await click('English');
+      await expect('Practice record for Sol');
+      await click('Sign Out');
+      await expect('Signed out');
+      await click('Sign In With Passkey');
+      await expect('Signed in');
+      await expect('Practice record for Sol');
+      await click('Sign Out');
+      await expect('Signed out');
+      assert.equal(await status('/api/new/passkey/generate-register-options'),403);
+      if(spanish)assert.equal(await status('/api/auth/passkey/generate-authenticate-options'),429);
+      await ctx.close();
+      continue;
+    }
+    await p.locator('summary').click();
+    await p.locator('details select').selectOption(name+'@example.invalid');
     await click('Send Local Code');
     await expect('Check .pilot-inbox for your two-minute code.');
-    await p.locator('input').fill(readFileSync('.pilot-inbox/'+name+'.txt','utf8'));
+    await p.locator('details input').fill(readFileSync('.pilot-inbox/'+name+'.txt','utf8'));
     await click('Verify Code');
     await expect('Practice record for '+name);
     if(name==='alice'){
@@ -78,13 +100,13 @@ try{
     assert.equal(await status('/api/me'),401);
     await p.reload();
     await expect('Sign In With Passkey');
-    if(name==='bob'){
-      const path='/api/auth/passkey/generate-authenticate-options';
-      for(let index=0;index<2;index++)assert.equal(await status(path),200);
-      assert.equal(await status(path),429);
-    }
     await ctx.close();
   }
-  console.log('Two account flows passed');
+  const totals=JSON.parse(execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','d1','execute',
+    'AUTH_DB','--local','--persist-to',persistTo,'--json','--command',
+    "SELECT count(DISTINCT owner) AS owners, (SELECT total FROM pilot_counts WHERE event='enroll_ok') AS enrolled, (SELECT total FROM pilot_counts WHERE event='country_NI') AS ni FROM pilot_note WHERE label='Practice record for Sol'"],
+    {encoding:'utf8'}));
+  assert.deepEqual(totals[0].results[0],{owners:2,enrolled:2,ni:2});
+  console.log('Four account flows and aggregate counts passed');
 } catch(e){console.error(e.name,e.code||'',e.stack.split('\n').find(line=>line.includes('tests.mjs')));process.exitCode=1}
 finally{await browser?.close();await worker?.stop();stop()}

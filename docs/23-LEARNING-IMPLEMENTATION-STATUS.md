@@ -55,7 +55,7 @@ These gates are separate from the six learning steps. Passkey dependencies are i
 
 - [x] Phase 0. Reviewed repository and approved the localhost-only synthetic pilot on 1 January 2027.
 - [x] Phase 1. Verified the isolated local Worker and D1 proof of concept.
-- [ ] Phase 2. Test no-email onboarding with synthetic data.
+- [x] Phase 2. Local no-email onboarding tested with synthetic accounts and a successful manual walkthrough.
 - [ ] Phase 3. Review and test recovery and credential management.
 - [ ] Phase 4. Approve offline protection and sync design before integration and testing.
 - [ ] Phase 5. Complete independent review, remediation and production release checks.
@@ -68,4 +68,10 @@ The install audit reported zero findings after pinning Vite 8.4.6, Wrangler 4.17
 
 The user reported success following the manual Windows Hello walkthrough. Browser and OS versions and the verification method were not recorded. Six configuration tests passed, including missing bindings, incorrect origin and RP ID. Edge virtual authenticator tests confirmed server rejection of registration and authentication without user verification. Sessions survived reload and lost access after logout, fixture expiry or deletion. The protected response carried no-store.
 
-This completes the local proof of concept. Android, hosted IP handling, HTTPS cookies and distributed limits remain unverified. The broader challenge concurrency, recovery and release checks remain future work. Any remote pilot needs separate approval. See the pilot README for commands and rollback. Phase 2 has not started.
+This completes the local proof of concept. Android, hosted IP handling, HTTPS cookies and distributed limits remain unverified. The broader challenge concurrency, recovery and release checks remain future work. Any remote pilot needs separate approval. See the pilot README for commands and rollback.
+
+### Phase 2 local pilot
+
+The pilot adds a separate new-account path and migration 0003. Before and after migration the two existing users, three passkeys and two practice records matched. Database integrity and foreign-key checks passed. The user reported success after the manual no-email walkthrough. The device, browser and specific steps completed were not separately recorded.
+
+Synthetic Edge tests covered the original two users and two new users sharing a nickname with distinct practice records. Seven local checks passed, including single-use state, mismatched handles and expiry. Aggregate test counts demonstrate instrumentation only. Actual adoption, mobile behavior and distributed concurrency remain unverified. No changes to hosted identity, recovery, Learning or profile linking.
