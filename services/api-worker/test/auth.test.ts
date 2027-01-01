@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile,readdir} from 'node:fs/promises';
 import {app,routeRequest} from '../src/index';
+import {expireUsage} from '../src/usage';
 import {reviewerPage} from '../src/authorization';
 const source=JSON.parse(await readFile(new URL('../../../newvines-learning/public/courses/nvi-fgmm-m01.en-global.json',import.meta.url),'utf8'));
 function binding(){
@@ -101,6 +102,51 @@ test('auth mode rejects missing configuration, absent/cross-site origins and non
   assert.equal((await app.fetch(new Request(c.env.AUTH_ORIGIN+'/api/v1/account/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),c.env)).status,403);
   assert.equal((await c.request('/api/v1/access','GET',undefined,'',{'Sec-Fetch-Site':'cross-site'})).status,403);
   assert.equal((await app.fetch(new Request('https://hosted.example.test/api/v1/access'),c.env)).status,403);
+ }finally{c.close();}
+});
+test('usage is opt-in, anonymous, limited, retry-safe and expires independently of collection',async()=>{
+ const c=await context();
+ try{
+  const origin='https://courses.novoapps.org';
+  const env={...c.env,HOSTED_CMS:'true',LOCAL_AUTHORING:'false',CMS_STORAGE:'r2',ACCOUNT_EMAIL_MODE:'external',
+   AUTH_ORIGIN:'https://api.novoapps.org',CMS_ORIGIN:'https://cms.novoapps.org',PLATFORM_ORIGIN:'https://app.novoapps.org',PREVIEW_ORIGIN:'https://cms.novoapps.org',
+   AI_CREDENTIAL_MASTER_KEY:'11'.repeat(32),AI_CREDENTIAL_KEY_ID:'test',DRAFT_MEDIA:{},PUBLISHED_CONTENT:{},
+   USAGE_ORIGIN:origin,USAGE_ENABLED:'false',USAGE_RETENTION:'true'};
+  const day=new Date().toISOString().slice(0,10);
+  const first={kind:'first_seen',day};
+  const body={version:1,installation:crypto.randomUUID(),events:[first,{kind:'course_open',day,provider:'019a0640-0000-7000-8000-000000000001',course:'FGMM'}]};
+  const send=(value:unknown=body,headers={},path='/platform/v1/learning/usage',method='POST')=>routeRequest(
+   new Request(env.AUTH_ORIGIN+path,{method,headers:{Origin:origin,'CF-Connecting-IP':'203.0.113.8','Content-Type':'application/json',...headers},
+    body:method==='POST'?JSON.stringify(value):undefined}),env as any,{} as any);
+  assert.equal((await send()).status,410);
+  env.USAGE_ENABLED='true';
+  const preflight=await send(null,{'Access-Control-Request-Method':'POST'},undefined,'OPTIONS');
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),origin);
+  assert.equal(preflight.headers.has('Access-Control-Allow-Credentials'),false);
+  for(const headers of [{Origin:env.CMS_ORIGIN},{Origin:''},{Cookie:'x=y'},{Authorization:'test'}])
+   assert.equal((await send(body,headers)).status,403);
+  assert.equal((await send(body,{},'/platform/v1/account/learner-register')).status,403);
+  assert.equal((await send(body,{},'/cms/v1/learning/usage')).status,404);
+  assert.equal((await send({...body,email:'x'})).status,400);
+  assert.equal((await send({...body,events:[{...first,day:'2000-01-01'}]})).status,422);
+  assert.equal((await send({...body,events:[{...body.events[1],course:'other'}]})).status,400);
+  assert.equal((await send('x'.repeat(8193))).status,413);
+  for(let i=0;i<2;i++){
+   const response=await send();
+   assert.equal(response.status,204);
+   assert.equal(response.headers.get('Cache-Control'),'no-store');
+   assert.equal(response.headers.has('Set-Cookie'),false);
+  }
+  const count=(table:string)=>c.control.sqlite.prepare('SELECT count(*) AS n FROM '+table).get()!.n;
+  assert.equal(count('learning_usage'),2);
+  for(const table of ['auth_user','auth_session','learner_event','platform_email_outbox'])assert.equal(count(table),0);
+  let status=204;
+  for(let i=0;i<25&&status===204;i++)status=(await send()).status;
+  assert.equal(status,429);
+  env.USAGE_ENABLED='false';
+  await expireUsage(env as any,Date.now()+61*86400000);
+  assert.equal(count('learning_usage'),0);
  }finally{c.close();}
 });
 test('hosted platform and CMS namespaces share authenticated identity with exact CORS origins',async()=>{

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { CourseViewer } from './components/CourseViewer';
 import { parseCatalog, chooseEdition, editionFromUrl, rememberEdition, resolveDeliveryCourse, type Edition } from './catalog';
 import type { Course } from './types';
+import {UsageSettings} from './UsageSettings';
+import {provider,usageEndpoint} from './usage';
 
 export function App({library}:{library?:Edition[]}={}){
   const [editions,setEditions]=useState<Edition[]>([]),[selected,setSelected]=useState('');
@@ -37,9 +39,11 @@ export function App({library}:{library?:Edition[]}={}){
   },[selected,editions]);
   if(!loaded)return <main><p role={error?'alert':'status'}>{error||'Loading…'}</p>{error&&<button onClick={()=>location.reload()}>Retry / Reintentar</button>}</main>;
   const spanish=loaded.course.language==='es';
+  const endpoint=import.meta.env.VITE_USAGE_ORIGIN&&!import.meta.env.VITE_LEARNING_API&&!library&&loaded.entry.providerId===provider&&loaded.entry.courseId==='FGMM'
+    ?usageEndpoint(import.meta.env.VITE_USAGE_ORIGIN,location.origin):undefined;
   const selector=<label class="edition-picker"><span class="edition-label">Language / Idioma</span><select aria-label="Language / Idioma" value={selected} disabled={loading}
     onChange={event=>setSelected(event.currentTarget.value)}>{editions.map(entry=><option key={entry.id} value={entry.id}>{entry.label}</option>)}</select></label>;
   return <>{error&&<p class="edition-error" role="alert">{error}</p>}{loading&&<p class="edition-loading" role="status">{spanish?'Cargando…':'Loading…'}</p>}
-    <CourseViewer key={loaded.entry.id} course={loaded.course} courseControls={selector}
+    <CourseViewer key={loaded.entry.id} course={loaded.course} courseControls={endpoint?<>{selector}<UsageSettings endpoint={endpoint} es={spanish}/></>:selector}
       initialMode={new URLSearchParams(location.search).get('mode')==='guided'||new URLSearchParams(location.search).get('course')==='guided-demo'?'guided':'self-paced'}/></>;
 }

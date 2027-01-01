@@ -1,5 +1,11 @@
 @import '../../packages/content-runtime/src/styles.css';
 .edition-picker{display:inline-flex;align-items:center;margin:0}
+.usage-toggle{background:white;color:#28472f;border:1px solid #a8bba8;border-radius:8px;min-width:36px;min-height:36px}
+.usage-dialog{width:min(90vw,26rem);white-space:normal;font:normal 1rem/1.45 system-ui;text-align:left;color:#20362a;background:white;border:0;border-radius:14px;padding:1.3rem}
+.usage-dialog::backdrop{background:#10261c99}
+.usage-dialog label,.usage-dialog button{display:block;padding:.65rem 0}
+.usage-dialog input{width:1.2rem;height:1.2rem;vertical-align:middle;margin-right:.6rem}
+.usage-dialog button{margin-top:.7rem;width:100%;background:#28472f;color:white;border:0;border-radius:8px}
 .edition-picker select{max-width:145px;min-height:34px;font:inherit;font-size:.78rem;font-weight:700;color:#28472f;background:#fff;border:1px solid #a8bba8;border-radius:8px;padding:5px 22px 5px 8px}
 .edition-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .edition-error,.edition-loading{margin:8px 18px;padding:10px;border-radius:8px;font-size:.85rem;background:#fff4df;color:#70511f}

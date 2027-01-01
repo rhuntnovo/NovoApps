@@ -19,7 +19,8 @@ import { ContentError, contentRepository } from './repository';
 import { aiConfiguration,aiStatus,configureAI,translateFields,type AIEnvironment } from './translation';
 import {hostedConfigurationError} from './deployment';
 import {boundedJson} from './request-body';
-type Bindings={CONTENT_DB:D1Database;LOCAL_AUTHORING?:string;CMS_ORIGIN?:string}&AIEnvironment&AuthEnvironment;
+import {usage,expireUsage,type UsageConfig} from './usage';
+type Bindings={CONTENT_DB:D1Database;LOCAL_AUTHORING?:string;CMS_ORIGIN?:string}&AIEnvironment&AuthEnvironment&UsageConfig;
 export const app=new Hono<{Bindings:Bindings}>();
 app.onError((error,c)=>{
   if(error instanceof ContentError)return c.json({error:error.message},error.status);
@@ -39,6 +40,7 @@ app.use('*',async(c,next)=>{
   }else if(c.env.LOCAL_AUTHORING!=='true'||!['127.0.0.1','localhost'].includes(host))
     return c.json({error:'Local authoring only. Hosted deployment is not configured.'},403);
   if(c.env.CMS_STORAGE==='r2'&&c.env.AUTH_REQUIRED!=='true')return c.json({error:'R2 authoring requires authentication.'},503);
+  if(c.req.path==='/api/v1/learning/usage')return usage(c.req.raw,c.env);
   const origin=c.req.header('Origin');
   const learnerRead=c.req.method==='GET'||c.req.method==='OPTIONS';
   if(origin&&origin===c.env.LEARNER_ORIGIN&&(!learnerRead||!/^\/api\/v1\/learning\/(library|download\/[^/]+)$/.test(c.req.path)))return c.json({error:'Invalid learner request'},403);
@@ -191,4 +193,4 @@ export function routeRequest(request:Request,env:Bindings,ctx:ExecutionContext){
   else return Response.json({error:'Not found.'},{status:404});
   return app.fetch(new Request(url,request),env,ctx);
 }
-export default {fetch(request:Request,env:Bindings,ctx:ExecutionContext){return env.HOSTED_CMS==='true'?routeRequest(request,env,ctx):app.fetch(request,env,ctx);},scheduled(_event:ScheduledController,env:Bindings,ctx:ExecutionContext){ctx.waitUntil(Promise.all([processEmailOutbox(env).catch(()=>{}),cleanupRequestLimits(env).catch(()=>{})]));}};
+export default {fetch(request:Request,env:Bindings,ctx:ExecutionContext){return env.HOSTED_CMS==='true'?routeRequest(request,env,ctx):app.fetch(request,env,ctx);},scheduled(_event:ScheduledController,env:Bindings,ctx:ExecutionContext){ctx.waitUntil(Promise.all([processEmailOutbox(env).catch(()=>{}),cleanupRequestLimits(env).catch(()=>{}),expireUsage(env)]));}};

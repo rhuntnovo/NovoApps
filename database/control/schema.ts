@@ -1,4 +1,14 @@
-import {sqliteTable,text,integer,index,primaryKey} from 'drizzle-orm/sqlite-core';
+import {sqliteTable,text,integer,index,primaryKey,uniqueIndex,check} from 'drizzle-orm/sqlite-core';
+import {sql} from 'drizzle-orm';
+export const learningUsage=sqliteTable('learning_usage',{
+ installationId:text('installation_id').notNull(),kind:text('kind').notNull(),eventDay:text('event_day').notNull(),
+ providerId:text('provider_id'),courseId:text('course_id'),receivedDay:text('received_day').notNull()
+},t=>[
+ check('usage_shape',sql`(${t.kind}='first_seen' AND ${t.providerId} IS NULL AND ${t.courseId} IS NULL) OR (${t.kind}='course_open' AND ${t.providerId} IS NOT NULL AND ${t.courseId} IS NOT NULL)`),
+ uniqueIndex('usage_first').on(t.installationId).where(sql`${t.kind}='first_seen'`),
+ uniqueIndex('usage_course').on(t.installationId,t.providerId,t.courseId,t.eventDay).where(sql`${t.kind}='course_open'`),
+ index('usage_expiry').on(t.receivedDay)
+]);
 // Better Auth owns these four tables. Provider/course permissions remain application data.
 export const user=sqliteTable('auth_user',{
  id:text('id').primaryKey(),name:text('name').notNull(),email:text('email').notNull().unique(),
