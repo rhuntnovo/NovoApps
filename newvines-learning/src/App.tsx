@@ -3,9 +3,12 @@ import { CourseViewer } from './components/CourseViewer';
 import { parseCatalog, chooseEdition, editionFromUrl, rememberEdition, resolveDeliveryCourse, type Edition } from './catalog';
 import type { Course } from './types';
 import {UsageSettings} from './UsageSettings';
+import {ProfilePicker} from './ProfilePicker';
+import type {Profile} from './profiles';
 import {provider,usageEndpoint} from './usage';
 
 export function App({library}:{library?:Edition[]}={}){
+  const [profile,setProfile]=useState<Profile|null>(null);
   const [editions,setEditions]=useState<Edition[]>([]),[selected,setSelected]=useState('');
   const [loaded,setLoaded]=useState<{entry:Edition;course:Course}|null>(null);
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
@@ -44,6 +47,8 @@ export function App({library}:{library?:Edition[]}={}){
   const selector=<label class="edition-picker"><span class="edition-label">Language / Idioma</span><select aria-label="Language / Idioma" value={selected} disabled={loading}
     onChange={event=>setSelected(event.currentTarget.value)}>{editions.map(entry=><option key={entry.id} value={entry.id}>{entry.label}</option>)}</select></label>;
   return <>{error&&<p class="edition-error" role="alert">{error}</p>}{loading&&<p class="edition-loading" role="status">{spanish?'Cargando…':'Loading…'}</p>}
-    <CourseViewer key={loaded.entry.id} course={loaded.course} courseControls={endpoint?<>{selector}<UsageSettings endpoint={endpoint} es={spanish}/></>:selector}
+    <CourseViewer key={loaded.entry.id} course={loaded.course} courseControls={<>{selector}
+      {!import.meta.env.VITE_LEARNING_API&&!library&&<ProfilePicker es={spanish} active={profile} select={setProfile}/>}
+      {endpoint&&<UsageSettings endpoint={endpoint} es={spanish}/>}</>}
       initialMode={new URLSearchParams(location.search).get('mode')==='guided'||new URLSearchParams(location.search).get('course')==='guided-demo'?'guided':'self-paced'}/></>;
 }

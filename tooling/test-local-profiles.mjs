@@ -1,0 +1,84 @@
+// Run against a built public learner app. All data lives in a disposable browser context.
+import {chromium} from '../services/api-worker/.wrangler/browser-check/node_modules/playwright-core/index.mjs';
+import {preview} from '../newvines-learning/node_modules/vite/dist/node/index.js';
+import assert from 'node:assert/strict';
+const origin='http://127.0.0.1:4191';
+const browser=await chromium.launch({channel:'msedge',headless:true});
+let server;
+try{
+ server=await preview({root:'newvines-learning',configFile:false,preview:{host:'127.0.0.1',port:4191,strictPort:true}});
+ const ctx=await browser.newContext({viewport:{width:360,height:740}});
+ const page=await ctx.newPage();
+ page.setDefaultTimeout(6000);
+ const writes=[];
+ ctx.on('request',r=>{if(r.method()==='POST')writes.push(r.url());});
+ const toggle=page.locator('.profile-toggle');
+ const dialog=page.locator('.profile-dialog');
+ const input=dialog.locator('input');
+ const button=name=>dialog.getByRole('button',{name,exact:true});
+ const create=async name=>{
+  await input.fill(name);
+  await button('Create and use profile').click();
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await toggle.innerText(),name);
+ };
+ const roster=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open('novoapps-learning');
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const db=open.result;
+   const read=db.transaction('profiles').objectStore('profiles').getAll();
+   read.onsuccess=()=>resolve(read.result);
+   db.close();
+  };
+ }));
+ await page.goto(origin);
+ assert.equal(await toggle.innerText(),'Guest');
+ await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+ assert.equal(await page.evaluate(async()=> (await indexedDB.databases()).some(d=>d.name==='novoapps-learning')),false);
+ await ctx.setOffline(true);
+ await toggle.click();
+ await create('Oak');
+ const [oak]=await roster();
+ await toggle.click();
+ await create('Pine');
+ await toggle.click();
+ await button('Oak').click();
+ assert.equal(await toggle.innerText(),'Oak');
+ await toggle.click();
+ const row=dialog.locator('.profile-row').filter({hasText:'Oak'});
+ await row.getByText('Rename').click();
+ await input.fill('Cedar');
+ await button('Save').click();
+ await button('Cedar').waitFor();
+ assert.equal((await roster()).find(p=>p.name==='Cedar').id,oak.id);
+ await button('Close').click();
+ await page.locator('.edition-picker select').selectOption({index:1});
+ await page.locator('.profile-toggle[title^="Perfiles"]').waitFor();
+ assert.equal(await toggle.innerText(),'Cedar');
+ await page.reload();
+ assert.equal(await toggle.innerText(),'Invitado');
+ await toggle.click();
+ await button('Cedar').click();
+ await toggle.click();
+ await dialog.locator('.profile-row').filter({hasText:'Cedar'}).getByText('Borrar').click();
+ await button('Cancelar').click();
+ assert.equal((await roster()).length,2);
+ await dialog.locator('.profile-row').filter({hasText:'Cedar'}).getByText('Borrar').click();
+ await button('Confirmar borrado').click();
+ await button('Pine').waitFor();
+ assert.deepEqual((await roster()).map(p=>p.name),['Pine']);
+ await button('Cerrar').click();
+ assert.equal(await toggle.innerText(),'Invitado');
+ await page.addInitScript(()=>Object.defineProperty(window,'indexedDB',{get(){throw Error('Unavailable');}}));
+ await page.reload();
+ await toggle.click();
+ await dialog.getByRole('alert').waitFor();
+ await button('Continuar como invitado').click();
+ assert.equal(await toggle.innerText(),'Invitado');
+ assert.deepEqual(writes,[]);
+ console.log('Offline profiles, ID preservation, switching, Spanish, guest reset and confirmed deletion passed');
+}finally{
+ await browser.close();
+ server?.httpServer.close();
+}

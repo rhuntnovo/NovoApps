@@ -1,5 +1,21 @@
 @import '../../packages/content-runtime/src/styles.css';
 .edition-picker{display:inline-flex;align-items:center;margin:0}
+.profile-toggle{display:inline-flex;align-items:center;gap:4px;max-width:125px;min-height:36px;padding:5px 8px;background:#e6eee7;color:#28472f;border:1px solid #a8bba8;border-radius:8px;font:600 .82rem system-ui}
+.profile-toggle svg{flex:none}
+.profile-toggle span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.profile-dialog{box-sizing:border-box;width:min(94vw,28rem);max-height:90vh;overflow:auto;white-space:normal;overflow-wrap:anywhere;text-align:left;font:normal 1rem/1.4 system-ui;color:#20362a;background:white;border:0;border-radius:16px;padding:1rem}
+.profile-dialog::backdrop{background:#10261c99}
+.profile-dialog h2{margin:0;font-size:1.25rem}
+.profile-dialog p{margin:.65rem 0;font-size:.92rem}
+.profile-dialog fieldset{margin:0;padding:0;border:none;min-width:0}
+.profile-dialog button,.profile-dialog input{box-sizing:border-box;min-height:44px;padding:6px 9px;border-radius:8px;border:1px solid #a8bba8;background:white;color:#28472f;font:inherit}
+.profile-dialog input{display:block;width:100%;margin:.3rem 0 .65rem}
+.profile-dialog button[aria-pressed=true]{background:#e6eee7;font-weight:bold}
+.profile-dialog .profile-action{background:#28472f;color:white;margin:0 .5rem .5rem 0}
+.profile-dialog [role=alert]{color:#92271e}
+.profile-dialog form{margin-top:1rem}
+.profile-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;margin-top:.5rem}
+.profile-row button{font-size:.88rem;white-space:normal;overflow-wrap:anywhere}
 .usage-toggle{background:white;color:#28472f;border:1px solid #a8bba8;border-radius:8px;min-width:36px;min-height:36px}
 .usage-dialog{width:min(90vw,26rem);white-space:normal;font:normal 1rem/1.45 system-ui;text-align:left;color:#20362a;background:white;border:0;border-radius:14px;padding:1.3rem}
 .usage-dialog::backdrop{background:#10261c99}
