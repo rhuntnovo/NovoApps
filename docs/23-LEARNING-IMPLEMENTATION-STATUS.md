@@ -51,11 +51,21 @@ For rollback disable the progress controls and writes while keeping the v2 datab
 
 ## Passkey checklist
 
-These gates are separate from the six learning steps. No passkey package was installed.
+These gates are separate from the six learning steps. Passkey dependencies are isolated in the [local pilot](../experiments/passkey-pilot/README.md).
 
-- [ ] Phase 0. Review repository, test environment and approved scope.
-- [ ] Phase 1. Verify an isolated Worker and D1 proof of concept.
+- [x] Phase 0. Reviewed repository and approved the localhost-only synthetic pilot on 1 January 2027.
+- [x] Phase 1. Verified the isolated local Worker and D1 proof of concept.
 - [ ] Phase 2. Test no-email onboarding with synthetic data.
 - [ ] Phase 3. Review and test recovery and credential management.
 - [ ] Phase 4. Approve offline protection and sync design before integration and testing.
 - [ ] Phase 5. Complete independent review, remediation and production release checks.
+
+### Phase 1 local evidence — 1 January 2027
+
+On `learning/step-5-passkeys`, the independent pilot uses Better Auth and its passkey plugin 1.7.32 with native local D1. The existing API retains its Drizzle adapter. The localhost RP uses port 8795 for the UI and API. Only the local inbox receives codes for two synthetic identities. Local OTP access remains available during the pilot. Registration requires a session. Both ceremonies require user verification. The pilot has no connection to the learner IndexedDB stores.
+
+The install audit reported zero findings after pinning Vite 8.4.6, Wrangler 4.177.0 and overriding the emulator's ws dependency to 8.23.4. Build, two local migrations and the Edge virtual authenticator tests passed. Both users enrolled, signed out, signed in without usernames and read their own records. Tests checked signed-out denial, blocked signup and credential listing, address restrictions and HTTP 429. The local limiter uses one fixed loopback bucket.
+
+The user reported success following the manual Windows Hello walkthrough. Browser and OS versions and the verification method were not recorded. Six configuration tests passed, including missing bindings, incorrect origin and RP ID. Edge virtual authenticator tests confirmed server rejection of registration and authentication without user verification. Sessions survived reload and lost access after logout, fixture expiry or deletion. The protected response carried no-store.
+
+This completes the local proof of concept. Android, hosted IP handling, HTTPS cookies and distributed limits remain unverified. The broader challenge concurrency, recovery and release checks remain future work. Any remote pilot needs separate approval. See the pilot README for commands and rollback. Phase 2 has not started.

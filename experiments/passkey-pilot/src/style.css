@@ -1,0 +1,6 @@
+body{font:1rem/1.5 system-ui;background:#eef5f4;color:#173638;margin:0}
+article{max-width:24rem;margin:8vh auto;background:white;padding:2rem;border-radius:1rem}
+small{letter-spacing:.13em;color:#12645e;font-weight:700}h1{margin-top:.3rem}h2{font-size:1.15rem}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+button,input,select{display:block;box-sizing:border-box;width:100%;padding:.8rem;margin:.6rem 0;border:1px solid #97afab;border-radius:.5rem;font:inherit}
+button{background:#125c55;color:white;cursor:pointer}button:disabled{opacity:.6}
