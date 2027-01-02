@@ -1,3 +1,4 @@
+import {manage} from './manage.ts';
 import {betterAuth} from 'better-auth';
 import {consume,count,registration,start,ticket} from './enroll.ts';
 import {emailOTP} from 'better-auth/plugins';
@@ -61,6 +62,11 @@ async function handle(req:Request,env:Config){
       return start(req,env.AUTH_DB);
     }
   }
+  if(url.pathname==='/api/manage'){
+    const session=await auth.api.getSession({headers:req.headers,query:{disableCookieCache:true}});
+    if(!session)return deny(401);
+    return manage(req,env.AUTH_DB,session.user.id,session.session.id,base);
+  }
   if(url.pathname==='/api/me' && req.method==='GET'){
     const session=await auth.api.getSession({headers:req.headers,query:{disableCookieCache:true}});
     if(!session)return deny(401);
@@ -70,13 +76,21 @@ async function handle(req:Request,env:Config){
     await env.AUTH_DB.prepare('INSERT OR IGNORE INTO pilot_note VALUES (?,?)')
       .bind(id,'Practice record for '+(pilot?session.user.name:email.split('@')[0])).run();
     const note=await env.AUTH_DB.prepare('SELECT label FROM pilot_note WHERE owner=?').bind(id).first<string>('label');
-    return Response.json({note,pilot});
+    const first=!pilot&&!await env.AUTH_DB.prepare('SELECT 1 FROM passkey WHERE userId=?').bind(id).first();
+    return Response.json({note,first});
   }
   const prefix=fresh?'/api/new':'/api/auth';
   if(!url.pathname.startsWith(prefix+'/'))return deny(404);
   const route=url.pathname.slice(prefix.length);
   if(fresh&&!['/passkey/generate-register-options','/passkey/verify-registration'].includes(route))return deny(404);
   if(!routes.has(route))return deny(404);
+  // Keep only the original first-key bootstrap for disposable email fixtures.
+  if(!fresh&&['/passkey/generate-register-options','/passkey/verify-registration'].includes(route)){
+    const session=await auth.api.getSession({headers:req.headers});
+    if(!session)return deny(401);
+    if(!session.user.emailVerified||!allowed(session.user.email)||
+      await env.AUTH_DB.prepare('SELECT 1 FROM passkey WHERE userId=?').bind(session.user.id).first())return deny(403);
+  }
   if(req.method==='POST'){
     if(req.headers.get('origin')!==base)return deny(403);
     const length=Number(req.headers.get('content-length'));

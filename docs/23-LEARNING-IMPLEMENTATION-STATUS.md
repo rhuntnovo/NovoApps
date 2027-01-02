@@ -57,6 +57,9 @@ These gates are separate from the six learning steps. Passkey dependencies are i
 - [x] Phase 1. Verified the isolated local Worker and D1 proof of concept.
 - [x] Phase 2. Local no-email onboarding tested with synthetic accounts and a successful manual walkthrough.
 - [ ] Phase 3. Review and test recovery and credential management.
+  - [x] 3A local implementation and automated tests. See the [safeguarding plan](25-PASSKEY-RECOVERY-PROPOSAL.md).
+  - [ ] 3A physical testing with independent authenticators and a second device.
+  - [ ] 3B handwritten fallback review, 3C optional email review and 3D trusted-person research. No recovery option enabled.
 - [ ] Phase 4. Approve offline protection and sync design before integration and testing.
 - [ ] Phase 5. Complete independent review, remediation and production release checks.
 
@@ -75,3 +78,15 @@ This completes the local proof of concept. Android, hosted IP handling, HTTPS co
 The pilot adds a separate new-account path and migration 0003. Before and after migration the two existing users, three passkeys and two practice records matched. Database integrity and foreign-key checks passed. The user reported success after the manual no-email walkthrough. The device, browser and specific steps completed were not separately recorded.
 
 Synthetic Edge tests covered the original two users and two new users sharing a nickname with distinct practice records. Seven local checks passed, including single-use state, mismatched handles and expiry. Aggregate test counts demonstrate instrumentation only. Actual adoption, mobile behavior and distributed concurrency remain unverified. No changes to hosted identity, recovery, Learning or profile linking.
+
+### Phase 3A local pilot
+
+An isolated copy used ports 8895 and 8896 and a fresh D1 database. Type checking, Vite build, eight checks and four synthetic Edge account flows passed. Tests covered listing and renaming, a second virtual authenticator, removal verified by the retained key, sign-in after removal, revoking a second session, interrupted connectivity and 360-pixel English and Spanish layouts. SQLite checked both orderings of competing removals. Distributed concurrency and provider synchronization remain unverified. See the pilot README for manual checks.
+
+### Resume here — 1 January 2027
+
+Migration 0004 was applied locally. All three accounts, four passkeys and three practice records matched before and after migration. Windows Hello verified access to Manage Passkeys and a rename succeeded. During Add Passkey the existing credential was verified. Windows offered a save prompt and then a destination chooser. The pilot had no confirmed second registration for that account. Phone registration remains unresolved. Different Wi-Fi networks were reported, but the cause is unknown.
+
+1. On branch `learning/step-5-passkeys`, open two terminals in `experiments/passkey-pilot`. Run `npm.cmd run inbox` first, then `npm.cmd run dev` in the other. Open http://localhost:8795 and sign in with the existing test passkey.
+2. Check Manage Passkeys before retrying. Keep the working key. With both devices online, Bluetooth enabled and the phone nearby, start a fresh Add Passkey attempt. Choose the phone as the save destination. Record the phone OS, browser, exact stage and sanitized error, without capturing QR codes or credentials.
+3. Confirm success in the pilot list and by signing back into the same practice record using the second key. Check revocation across sessions. Improve feedback distinguishing authorization from completed registration. Physical validation remains open. No hosted pilot or Phase 3B recovery implementation has been approved.

@@ -1,3 +1,4 @@
+import {Settings} from './Settings';
 import {render} from 'preact';
 import {useEffect,useState} from 'preact/hooks';
 import {createAuthClient} from 'better-auth/client';
@@ -7,7 +8,7 @@ const auth=createAuthClient({baseURL:location.origin,plugins:[passkeyClient(),em
 const onboard=createAuthClient({baseURL:location.origin+'/api/new',plugins:[passkeyClient()]});
 function Pilot(){
   const [es,language]=useState(false);
-  const [pilot,isPilot]=useState(false);
+  const [first,setFirst]=useState(false);
   const supported=window.isSecureContext&&!!window.PublicKeyCredential;
   const t=(en:string,spanish:string)=>es?spanish:en;
   const [note,setNote]=useState('');
@@ -18,8 +19,8 @@ function Pilot(){
     const res=await fetch('/api/me',{cache:'no-store'});
     if(res.status===401){setNote('');return}
     if(!res.ok)throw Error();
-    const data=await res.json() as {note:string,pilot:boolean};
-    isPilot(data.pilot);setNote(data.note);
+    const data=await res.json() as {note:string,first:boolean};
+    setFirst(data.first);setNote(data.note);
   }
   async function run(action:()=>Promise<{error?:unknown}|void>,message:string,enrolling=false){
     wait(true);say('');
@@ -33,11 +34,12 @@ function Pilot(){
   return <article><small>NOVOAPPS / LOCAL TEST</small><h1>{t('Passkey pilot','Prueba de acceso')}</h1>
     <button disabled={busy} onClick={()=>language(!es)}>{es?'English':'Español'}</button>
     <fieldset disabled={busy}>{note?<><h2>{t('Account settings','Configuración de cuenta')}</h2>
+      <button onClick={()=>run(()=>auth.signOut(),t('Signed out','Sesión cerrada'))}>{t('Sign Out','Cerrar sesión')}</button>
       <p>{es?note.replace('Practice record for ','Registro de prueba de '):note}</p>
       <p>{t('Keep access to your passkey provider. Losing your only passkey can lock you out. There is no recovery here. Add another passkey on a second device when possible.',
       'Conserva el acceso a tu proveedor de llaves. Si pierdes tu única llave, no podrás recuperar la cuenta aquí. Agrega otra llave en otro dispositivo cuando puedas.')}</p>
-      {!pilot&&<button onClick={()=>run(()=>auth.passkey.addPasskey({name:'Pilot'}),'Passkey saved')}>Add Passkey</button>}
-      <button onClick={()=>run(()=>auth.signOut(),'Signed out')}>{t('Sign Out','Cerrar sesión')}</button></>:<>
+      {first?<button onClick={()=>run(()=>auth.passkey.addPasskey({name:'Pilot'}),'Passkey saved')}>Add Passkey</button>:<Settings es={es} refresh={refresh}/>}
+      </>:<>
       {!supported?<p>{t('Use a browser that supports passkeys.','Usa un navegador compatible con llaves de acceso.')}</p>:<>
       <button onClick={()=>run(()=>auth.signIn.passkey(),t('Signed in','Sesión iniciada'))}>{t('Sign In With Passkey','Entrar con llave de acceso')}</button>
       <h2>{t('New account','Cuenta nueva')}</h2>

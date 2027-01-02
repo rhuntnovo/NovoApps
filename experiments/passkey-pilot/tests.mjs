@@ -20,7 +20,8 @@ try{
     experimental:{disableExperimentalWarning:true}});
   browser=await chromium.launch({channel:'msedge',headless:true});
   for(const name of ['alice','bob','new1','new2']){
-    const ctx=await browser.newContext();
+    const ctx=await browser.newContext({viewport:{width:360,height:740}});
+    if(name==='bob')endTestSession('DELETE FROM rateLimit');
     const p=await ctx.newPage();
     p.setDefaultTimeout(5500);
     console.log('Testing',name);
@@ -30,7 +31,7 @@ try{
     const {authenticatorId}=await cd.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',
       hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
     await p.goto('http://localhost:8795');
-    const click=text=>p.getByRole('button',{name:text}).click();
+    const click=text=>p.getByRole('button',{name:text,exact:true}).click();
     const expect=text=>p.getByText(text,{exact:true}).waitFor();
     const status=path=>p.evaluate(async path=>(await fetch(path)).status,path);
     async function expectUnverifiedDenial(button,endpoint){
@@ -56,6 +57,13 @@ try{
       await p.locator('[name=nickname]').fill('Sol');
       await click(spanish?'Crear cuenta con llave de acceso':'Create Account With Passkey');
       await expect(spanish?'Cuenta creada':'Account created');
+      if(spanish){
+        await click('Administrar llaves');
+        await expect('Tus llaves');
+        assert.ok(await p.getByRole('button',{name:'Eliminar'}).isDisabled());
+        assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await click('Ocultar llaves');
+      }
       if(spanish)await click('English');
       await expect('Practice record for Sol');
       await click('Sign Out');
@@ -66,10 +74,14 @@ try{
       await click('Sign Out');
       await expect('Signed out');
       assert.equal(await status('/api/new/passkey/generate-register-options'),403);
-      if(spanish)assert.equal(await status('/api/auth/passkey/generate-authenticate-options'),429);
+      if(spanish){
+        for(let i=0;i<2;i++)assert.equal(await status('/api/auth/passkey/generate-authenticate-options'),200);
+        assert.equal(await status('/api/auth/passkey/generate-authenticate-options'),429);
+      }
       await ctx.close();
       continue;
     }
+    await p.waitForSelector('fieldset:enabled');
     await p.locator('summary').click();
     await p.locator('details select').selectOption(name+'@example.invalid');
     await click('Send Local Code');
@@ -96,6 +108,72 @@ try{
     await p.reload();
     await expect('Practice record for '+name);
     assert.equal(await p.evaluate(async()=> (await fetch('/api/me')).headers.get('cache-control')),'no-store');
+    if(name==='alice'){
+      p.on('dialog',dialog=>dialog.accept());
+      assert.equal(await status('/api/auth/passkey/generate-register-options'),403);
+      const management=body=>p.evaluate(async data=>(await fetch('/api/manage',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+      })).status,body);
+      assert.equal(await management({action:'list'}),200);
+      endTestSession('UPDATE management SET expires=0');
+      assert.equal(await management({action:'finish',response:{id:'expired-fixture'}}),403);
+      assert.equal(await management({action:'list'}),200);
+      await ctx.setOffline(true);
+      await click('Manage Passkeys');
+      await p.getByText(/Could not confirm/).waitFor();
+      await ctx.setOffline(false);
+      await p.reload();
+      await click('Manage Passkeys');
+      await expect('Your passkeys');
+      assert.equal(await management({action:'finish'}),403);
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.ok(await p.getByRole('button',{name:'Remove'}).isDisabled());
+      await p.getByLabel('Rename').fill('First');
+      await click('Rename');
+      await expect('First');
+      console.log('List and rename passed');
+      const second=await browser.newPage();
+      second.setDefaultTimeout(5000);
+      await second.goto('http://localhost:8795');
+      await second.waitForSelector('fieldset:enabled');
+      await second.locator('summary').click();
+      await second.getByText('Send Local Code').click();
+      await second.getByText('Check .pilot-inbox for your two-minute code.').waitFor();
+      await second.locator('details input').fill(readFileSync('.pilot-inbox/alice.txt','utf8'));
+      await second.getByText('Verify Code').click();
+      await second.getByText('Practice record for alice').waitFor();
+      await p.bringToFront();
+      if(!await p.getByText('Your passkeys').isVisible())await click('Manage Passkeys');
+      await click('Sign Out Other Sessions');
+      await expect('Other sessions signed out.');
+      assert.equal(await second.evaluate(async()=> (await fetch('/api/me')).status),401);
+      await second.close();
+      console.log('Other session revoked');
+      let switchKey=true;
+      await p.route('**/api/manage',async route=>{
+        if(switchKey&&route.request().postDataJSON().action==='finish'){
+          switchKey=false;
+          await cd.send('WebAuthn.removeVirtualAuthenticator',{authenticatorId});
+          await cd.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',
+            hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+        }
+        await route.continue();
+      });
+      await p.getByLabel('Add Passkey').fill('Backup');
+      await click('Add Passkey');
+      await expect('Backup');
+      console.log('Second passkey registered');
+      await p.locator('section').filter({hasText:'First'}).getByText('Remove').click();
+      await p.getByText('First',{exact:true}).waitFor({state:'detached'});
+      await expect('Backup');
+      assert.ok(await p.getByRole('button',{name:'Remove'}).isDisabled());
+      await click('Sign Out');
+      await expect('Signed out');
+      await click('Sign In With Passkey');
+      await expect('Signed in');
+      await expect('Practice record for alice');
+      console.log('Retained passkey signed in');
+    }
     endTestSession(name==='alice' ? "UPDATE session SET expiresAt='2000-01-01T00:00:00.000Z'" : 'DELETE FROM session');
     assert.equal(await status('/api/me'),401);
     await p.reload();

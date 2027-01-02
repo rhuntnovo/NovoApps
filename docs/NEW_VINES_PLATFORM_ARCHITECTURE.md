@@ -1,10 +1,21 @@
 # New Vines Platform Architecture
 
 **Document status:** Proposed target architecture  
-**Last updated:** 2026-10-20  
+**Last updated:** 2027-01-01
 **Purpose:** Canonical technical architecture for the New Vines digital platform and a reference for developers and Codex working in the repository.
 
 ---
+
+## Shared-device safeguarding
+
+Users retain control over their own identity and private data. Family ties,
+program roles and recovery contact status confer no automatic authority.
+Design for shared phones, coercion and changing relationships. An unlocked
+device or a biometric prompt cannot establish voluntary consent. Keep private
+details out of notifications and default screens, make sign-out easy to find,
+and allow Guest learning without enrollment. Treat account recovery and
+decryption of sensitive data as separate decisions. See the
+[safeguarding requirements](25-PASSKEY-RECOVERY-PROPOSAL.md).
 
 ## 1. Executive Summary
 

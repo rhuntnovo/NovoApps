@@ -22,7 +22,32 @@ migration came from the pinned Better Auth migration API against empty in-memory
 SQLite. Only use generate.mjs in a scratch copy for comparison. The second adds
 credential uniqueness and a practice record keyed by the server session user.
 Apply migrations only through the local script. Tests use fresh D1 state under
-.wrangler/tests and virtual authenticators. Stop any manual pilot before testing.
+.wrangler/tests and virtual authenticators on ports 8895 and 8896. The test
+runner builds an isolated copy without using the manual pilot's inbox.
+
+## Phase 3A manual check
+
+Migration 0004 adds session-scoped challenges, request limits and diagnostics.
+After approval apply the local migration, rebuild and restart the Worker.
+Use the same inbox and address as Phase 2.
+
+1. Sign in to a synthetic account. Select **Manage Passkeys** and verify
+   with a registered key. Verify again for each change. A synced credential
+   can exist on several devices. Choose a non-sensitive label for each key.
+2. Rename the original key. To add another, enter a label, verify with the
+   original key, then choose another authenticator for the new key.
+3. Confirm that the new key signs in to the same test account before removing
+   anything. Keep another browser session open. Choose **Sign Out Other Sessions**,
+   verify and reload both profiles. Only the current session should retain access.
+4. Remove a disposable key by verifying with a different retained key. Check
+   the last remaining key cannot be removed. Hide the list and sign out.
+
+The two-minute management challenge is single use. Adding a credential needs
+two ceremonies within that deadline. If interrupted, check state before retrying.
+Management uses the pinned SimpleWebAuthn libraries with the pilot Better Auth
+schema. Recheck compatibility on upgrades. The fixture inbox can bootstrap the
+first key only. Diagnostics record action category, outcome and time. For
+rollback stop the pilot and preserve state. Never restore revoked access.
 
 ## Phase 2 manual check
 
@@ -72,6 +97,6 @@ The test inbox uses temporary plaintext local files. Local D1 and test runs pers
 under ignored .wrangler state. Stop both processes and leave that state isolated
 for rollback. No existing application depends on this directory.
 
-The pilot has no credential management UI, recovery, profile linking or sync.
+The pilot has no lost-all-keys recovery, profile linking or sync.
 The manual Windows walkthrough succeeded. Mobile devices and hosted security
 controls still need separate validation. See docs/23 in the repository for evidence.

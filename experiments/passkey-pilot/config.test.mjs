@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './src/worker.ts';
+import {removeSQL} from './src/manage.ts';
 import {consume,registration} from './src/enroll.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
@@ -27,6 +28,27 @@ test('enrollment requires the issued browser and handle pair exactly once before
 });
 
 const base='http://localhost:8795';
+test('competing removals leave the verified key and cannot affect another owner',()=>{
+  for(const pair of [['a','b'],['b','a']]){
+    const db=new DatabaseSync(':memory:');
+    try{
+      db.exec(`CREATE TABLE session(id TEXT,userId TEXT);
+        CREATE TABLE passkey(id TEXT,userId TEXT);
+        INSERT INTO session VALUES ('s','owner');
+        INSERT INTO passkey VALUES ('a','owner'),('b','owner'),('c','other');`);
+      const remove=db.prepare(removeSQL);
+      const attempt=(target,proof,sid='s')=>remove.run({'?1':'owner','?2':target,'?3':proof,'?4':sid}).changes;
+      const [a,b]=pair;
+      assert.equal(attempt('c',a),0);
+      assert.equal(attempt(a,'c'),0);
+      assert.equal(attempt(a,b,'expired'),0);
+      assert.equal(attempt(a,b),1);
+      assert.equal(attempt(b,a),0);
+      assert.equal(attempt(b,b),0);
+      assert.equal(db.prepare('SELECT count(*) AS n FROM passkey').get().n,2);
+    }finally{db.close()}
+  }
+});
 const fixture={BASE_URL:base,RP_ID:'localhost',AUTH_DB:{},
   BETTER_AUTH_SECRET:'synthetic-only'.repeat(4),INBOX_KEY:'fixture'};
 for(const field of Object.keys(fixture)){

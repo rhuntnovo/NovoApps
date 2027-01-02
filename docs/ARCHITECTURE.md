@@ -1,5 +1,13 @@
 # NovoApps architecture entry point
 
+## Personal control and shared-device safety
+
+Each person controls their identity and private information. A spouse, relative,
+facilitator, organization or trusted contact gains no automatic access. Keep
+Guest learning available without recovery enrollment. Restoring account access
+must never automatically unlock previously encrypted private records. Apply the
+[safeguarding requirements](25-PASSKEY-RECOVERY-PROPOSAL.md) across applications.
+
 NovoApps is the platform; New Vines International is its first content provider.
 
 Use [application boundaries](APPLICATION_BOUNDARIES.md), the

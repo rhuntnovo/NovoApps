@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test config.test.mjs && node tests.mjs",
+    "test": "tsc --noEmit && node isolated-test.mjs",
     "inbox": "node inbox.mjs",
     "build": "wrangler types && tsc --noEmit && vite build",
     "types": "wrangler types",
@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.32",
+    "@simplewebauthn/browser": "13.3.0",
+    "@simplewebauthn/server": "13.3.3",
     "better-auth": "1.7.32",
     "preact": "11.0.0"
   },
